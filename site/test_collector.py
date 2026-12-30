@@ -23,3 +23,15 @@ with patch('urllib.request.urlopen',side_effect=urllib.error.HTTPError('demo',42
   except RuntimeError:pass
  assert req.call_count==1 and state(db,'next')>time.time()+119
 print('Collector checks passed')
+# A separate all-role cache can include games without any pool champion.
+from collector import export_analytics, pair
+import tempfile, pathlib
+other=dict(info={**m['info'],'participants':[{**a,'championName':'Jax'},{**b,'championName':'Gwen'}]})
+assert pair(other) is None and pair(other,True)
+client.request.side_effect=[other,t]
+ingest(db,client,'NA1_3','16.24',True)
+with tempfile.TemporaryDirectory(dir='.') as root:
+ path=pathlib.Path(root)/'riot.js'
+ assert not export_analytics(db,'NA1','16.24',path,True)
+ result=path.read_text()
+ assert 'NA1_3' not in result and 'Gwen' not in result and 'const roleSamples=' in result

@@ -1,27 +1,28 @@
 let chosenJungle=''
 function signed(v){return (v>0?'+':'')+v}
+let allyRole='jungle'
+const allySelections={mid:'',bot:'',support:''}
 function duoPanel(){
- const duo=atlasModel.duos[me]
+ const labels={jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'}
+ const duoData=atlasPartners[allyRole]
+ const duo=duoData[me]
+ const selection=allyRole==='jungle'?chosenJungle:allySelections[allyRole]
+ const saveSelection="if(allyRole==='jungle')chosenJungle=this.value;else allySelections[allyRole]=this.value"
+ const refresh="document.getElementById('duo').innerHTML=duoPanel()"
+ const tabs=Object.entries(labels).map(([key,label])=>`<button aria-pressed="${allyRole===key}" onclick="allyRole='${key}';${refresh}">${label}</button>`).join('')
  const choices=Object.keys(duo).filter(j=>j!==nameOf(them)).sort((a,b)=>duo[b][1]-duo[a][1])
- const chosen=choices.includes(chosenJungle)?chosenJungle:choices[0]
+ const chosen=choices.includes(selection)?selection:choices[0]
  const [rate,n]=duo[chosen]
  const diff=+(rate-stats[me].wr).toFixed(2)
- const partners=pool.filter(id=>id!==them&&atlasModel.duos[id][chosen]).sort((a,b)=>atlasModel.duos[b][chosen][0]-atlasModel.duos[a][chosen][0])
- return `<div class="panel partners"><div class=row><h2>Top + jungle</h2><label>Ally <select aria-label="Ally jungler" onchange="chosenJungle=this.value;document.getElementById('duo').innerHTML=duoPanel()">${choices.map(j=>`<option ${j===chosen?'selected':''}>${j}</option>`).join('')}</select></label></div>
+ const partners=pool.filter(id=>id!==them&&duoData[id][chosen]).sort((a,b)=>duoData[b][chosen][0]-duoData[a][chosen][0])
+ return `<div class="panel partners"><div class=row><h2>Top + ${labels[allyRole].toLowerCase()}</h2><label>Ally <select aria-label="Ally ${allyRole==='jungle'?'jungler':labels[allyRole]}" onchange="${saveSelection};${refresh}">${choices.map(j=>`<option ${j===chosen?'selected':''}>${j}</option>`).join('')}</select></label></div>
+ <div class="ally-tabs" role="group" aria-label="Ally role">${tabs}</div>
  <p><strong>${nameOf(me)} + ${chosen}</strong> won <b class=${tone(rate)}>${fmt(rate)}</b> of ${games(n)} games. That’s ${signed(diff)} pp versus ${nameOf(me)} overall.</p>
- <p class=meta>All opposing teams combined. This doesn’t isolate the effect of a gank or predict a specific 2v2.</p>
- <p class="gank"><strong>Gank setup</strong> ${gankPlan(chosen)}</p><div class=duolist>${partners.map(id=>{
-  const [w,count]=atlasModel.duos[id][chosen]
-  return `<button class="${id===me?'current':''}" onclick="chosenJungle=this.closest('.partners').querySelector('select').value;select('${id}','${them}');phase=3;render()">${pic(id)}<span>${nameOf(id)}</span><small>${games(count)} games</small><b class=${tone(w)}>${fmt(w)}</b></button>`
+ <p class=meta>All opponents combined. ${allyRole==='jungle'?'This doesn’t isolate the effect of a gank or predict a specific 2v2.':'The comparison includes only recorded pairings in your pool.'}</p>
+ ${allyRole==='jungle'?'<p class="gank"><strong>Gank setup</strong> '+gankPlan(chosen)+'</p>':''}<div class=duolist>${partners.map(id=>{
+  const [w,count]=duoData[id][chosen]
+  return `<button class="${id===me?'current':''}" onclick="const pick=this.closest('.partners').querySelector('select').value;if(allyRole==='jungle')chosenJungle=pick;else allySelections[allyRole]=pick;select('${id}','${them}');phase=3;render()">${pic(id)}<span>${nameOf(id)}</span><small>${games(count)} games</small><b class=${tone(w)}>${fmt(w)}</b></button>`
  }).join('')}</div><small>${source(me,'synergies')} · Patch 16.24 · Only listed pairings shown</small></div>`
-}
-function timelinePanel(){
- const data=riotStats[key()]
- if(!data?.points)return ''
- return `<div class=panel><h2>Lane leads</h2><p class=meta>Riot · ${data.region} · ${data.patch} · Differences from ${nameOf(me)}’s side</p><div class=matrix><table><thead><tr><th>Min</th><th>Gold</th><th>CS</th><th>XP</th><th>Ahead in gold</th><th>Games</th></tr></thead><tbody>${Object.entries(data.points).map(([t,v])=>`<tr><td>${t}</td><td>${signed(v.gold)}</td><td>${signed(v.cs)}</td><td>${signed(v.xp)}</td><td>${v.ahead}%</td><td>${v.n}</td></tr>`).join('')}</tbody></table></div>
- ${data.solo?'<p>Solo kill on the opposing top by 15 min · '+data.solo[0]+'% of '+games(data.solo[1])+' games</p>':''}
- ${data.joint?'<p>Both ally top and jungle helped kill the opposing top by 15 min · '+data.joint[0]+'% of '+games(data.joint[1])+' games</p>':''}
- ${data.levels?.['6']?'<p>Median level 6 · '+Math.floor(data.levels[6]/60)+':'+String(data.levels[6]%60).padStart(2,'0')+'</p>':''}</div>`
 }
 function analysisView(){
  const {profiles,cells,cv}=atlasModel

@@ -63,16 +63,17 @@ class Client:
    except (urllib.error.URLError,TimeoutError):pass
    setstate(self.db,'next',time.time()+2**(attempt+1))
   raise RuntimeError('Riot service unavailable. Pending matches saved.')
-def pair(match):
+def pair(match,all_roles=False):
  info=match['info']
  if info['queueId']!=420 or info['gameDuration']<600:return
  tops=[p for p in info['participants'] if p['teamPosition']=='TOP']
  if len(tops)!=2 or tops[0]['teamId']==tops[1]['teamId']:return
  a,b=tops
  if a['championName'] not in POOL:a,b=b,a
+ if all_roles:return a,b
  if a['championName'] not in POOL or b['championName'] not in CHAMPS:return
  return a,b
-def ingest(db,client,mid,patch):
+def ingest(db,client,mid,patch,all_roles=False):
  row=db.execute('SELECT patch,a FROM games WHERE id=?',(mid,)).fetchone()
  detail=db.execute('SELECT draft,lane FROM details WHERE id=?',(mid,)).fetchone()
  if not row or (row[1] and row[0]==patch and not detail):
@@ -81,7 +82,7 @@ def ingest(db,client,mid,patch):
    with db:db.execute('DELETE FROM queue WHERE id=?',(mid,))
    return
   version='.'.join(raw['info']['gameVersion'].split('.')[:2])
-  tops=pair(raw)
+  tops=pair(raw,all_roles)
   with db:
    if tops:
     a,b=tops
@@ -109,13 +110,13 @@ def aggregate(db,platform,patch,minimum=100):
     t[2]+=1
     for i,n in enumerate([g,c,x]):t[i+3]+=sign*n
  return {k:dict(region=platform,patch=patch,games=n,wr=round(100*w/n,2),timelines=m,gold=round(g/m),cs=round(c/m,1),xp=round(x/m)) for k,(n,w,m,g,c,x) in totals.items() if m>=minimum}
-def main(platform,patch):
+def main(platform,patch,all_roles=False):
  import hashlib,fcntl
  if platform not in ROUTES or not re.fullmatch(r'\d+\.\d+',patch):raise ValueError('Invalid platform or patch')
  key=os.environ['RIOT_API_KEY']
  cache=ROOT/'.collector'
  cache.mkdir(exist_ok=True,mode=0o700)
- with open(cache/'lock','w') as lock,closing(connect(cache/'stats.db')) as db:
+ with open(cache/'lock','w') as lock,closing(connect(cache/('all-roles.db' if all_roles else 'stats.db'))) as db:
   fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
   client=Client(db,platform,key,int(os.getenv('RIOT_BUDGET','100')))
   def enqueue(ids):
@@ -132,14 +133,27 @@ def main(platform,patch):
     if result is not None:enqueue(result);setstate(db,k,now)
    with db:
     db.execute('INSERT OR IGNORE INTO queue SELECT id FROM details JOIN games USING(id) WHERE patch=? AND id GLOB ? AND lane IS NULL',(patch,platform+'_*'))
-   for (mid,) in db.execute('SELECT id FROM queue WHERE id GLOB ? ORDER BY rowid',(platform+'_*',)).fetchall():ingest(db,client,mid,patch)
+   for (mid,) in db.execute('SELECT id FROM queue WHERE id GLOB ? ORDER BY rowid',(platform+'_*',)).fetchall():ingest(db,client,mid,patch,all_roles)
   finally:
-   data=aggregate(db,platform,patch)
-   extra=lanes.summarize(db,platform,patch,POOL)
-   for k,v in data.items():v.update(extra.get(k,{}))
-   if data:
-    tmp=ROOT/'dist/riot.tmp'
-    tmp.write_text('const riotStats='+json.dumps(data)+';\n')
-    tmp.replace(ROOT/'dist/riot.js')
-   print(len(data),'matchups with 100+ timelines')
-if __name__=='__main__':main(*sys.argv[1:])
+   data=export_analytics(db,platform,patch,ROOT/'dist/riot.js',all_roles)
+   print(len(data),'top matchups with 100+ timelines')
+
+def export_analytics(db,platform,patch,path,all_roles=False):
+ data=aggregate(db,platform,patch)
+ extra=lanes.summarize(db,platform,patch,POOL)
+ for k,v in data.items():v.update(extra.get(k,{}))
+ # Save sparse cross-role tables separately. Never export a raw match or draft.
+ roles=lanes.summarize_by_role(db,platform,patch) if all_roles else {}
+ payload={'platform':platform,'patch':patch,'roles':roles}
+ tmp=path.with_suffix('.tmp')
+ tmp.write_text('const riotStats='+json.dumps(data,separators=(',',':'))+';\nconst roleSamples='+json.dumps(payload,separators=(',',':'))+';\n')
+ tmp.replace(path)
+ return data
+
+if __name__=='__main__':
+ import argparse
+ ap=argparse.ArgumentParser(description=__doc__)
+ ap.add_argument('platform',choices=sorted(ROUTES))
+ ap.add_argument('patch')
+ ap.add_argument('--all-roles',action='store_true',help='Include ranked games outside the top pool. Uses a separate database and additional timeline requests.')
+ main(**vars(ap.parse_args()))

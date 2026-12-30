@@ -75,7 +75,7 @@ function coverage(){
  return `<td><button class="cell ${wr===high?'leader':''}" onclick="select('${id}','${op}')" aria-label="${nameOf(id)} vs ${nameOf(op)}, ${fmt(wr)} in ${n} games"><b class="${tone(wr)}">${fmt(wr)}</b><small>${games(n)} games</small></button></td>`
  }).join('')}</tr>`
  }).join('')
- return `<h1>Pool coverage</h1><p class=meta>Game win rate · Emerald+ · Patch 16.24 · Gold outline marks the highest rate per opponent.</p>${search}<div class=matrix><table><thead><tr><th>Opponent</th>${pool.map(id=>'<th>'+pic(id)+'<br>'+nameOf(id)+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>${empty}`
+ return `<h1>Pool coverage</h1>${roleBrowser()}<p class=meta>Game win rate · Emerald+ · Patch 16.24 · Gold outline marks the highest rate per opponent.</p>${search}<div class=matrix><table><thead><tr><th>Opponent</th>${pool.map(id=>'<th>'+pic(id)+'<br>'+nameOf(id)+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>${empty}`
 }
 function lessons(){return `<h1>Lessons</h1><p>Practice one decision per game. These drills are original commentary. Video links jump to the creator’s lesson. Older videos are useful for mechanics, but builds and timings can change.</p>
 <div class=panel><h2>The first four waves</h2>${tip('wave','Wave 1 · Decide who pushes','Count minions after the first three melee deaths. More surviving allied minions means a push away from you. Last-hit to keep that advantage small. If weaker, stay in XP range and avoid trading into the larger wave.')}${tip('blade','Wave 2 · Predict the level-up','With full solo XP, the first melee usually gives level 2. Watch your own dying minion to predict their spike. Move before it dies. Review the replay and check whether you moved early enough.')}${tip('tower','Wave 3 · Finish the crash','If you have the bigger wave, use abilities to clear the cannon wave and get all surviving minions under tower. A partial shove gives the opponent a chance to hold the wave outside tower. If defending, trim safely before the crash.')}${tip('clock','Wave 4 · Recall or stay','After a full crash, enemy reinforcements often stack up and push back. Recall immediately if you can spend and return in time. Otherwise ward and collect the returning wave. Check how much XP you missed on the replay.')}<div class=links>${alois}<a href="https://twitchtranscripts.com/channel/alois_nl/2722940529" target=_blank>AloisNL · Recall timing at 35:42</a></div></div>
@@ -97,15 +97,15 @@ function restoreView(v){
  }else{
   let h=location.hash.slice(1),[a,b]=h.split('-')
   if(pool.includes(a)&&ids.includes(b)&&a!==b){me=a;them=b;phase=h.endsWith('-analysis')?3:-1;lvl=1;page='Guide'}
-  else page=['Coverage','Lessons'].includes(h)?h:'Draft'
+  else page=['Coverage','Lessons','Sim'].includes(h)?h:'Draft'
  }
  render()
 }
 window.onpopstate=e=>restoreView(e.state)
 
 function render(){
-$('#nav').innerHTML=['Draft','Guide','Coverage'].map((p,i)=>`<button class="${page===p?'active':''}" onclick="${p==='Guide'&&page==='Draft'&&picks.length===1?'popup(\'Champion\',\''+picks[0]+'\')':'go(\''+p+'\')'}">${icon(['target','blade','grid','book'][i])}${['Draft','Matchup','Coverage'][i]}</button>`).join('')
+$('#nav').innerHTML=['Draft','Guide','Coverage','Sim'].map((p,i)=>`<button class="${page===p?'active':''}" onclick="${p==='Guide'&&page==='Draft'&&picks.length===1?'popup(\'Champion\',\''+picks[0]+'\')':'go(\''+p+'\')'}">${icon(['target','blade','grid','clock'][i])}${['Draft','Matchup','Coverage','Early game'][i]}</button>`).join('')
 $('#saved').innerHTML=icon('mark')+'Saved'+(marks.length?' ('+marks.length+')':'')
-$('#app').innerHTML=page==='Draft'?draft():page==='Guide'?guide():page==='Coverage'?coverage():lessons()
+$('#app').innerHTML=page==='Sim'?simulationView():page==='Draft'?draft():page==='Guide'?guide():page==='Coverage'?coverage():lessons()
 }
 restoreView(history.state)

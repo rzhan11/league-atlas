@@ -80,4 +80,4 @@ if __name__=='__main__':
     args=ap.parse_args()
     query=(args.top,args.opponent,args.jungle,args.enemy_jungle,{'blue':1,'red':-1,'average':0}[args.side])
     with sqlite3.connect(Path(args.db).resolve().as_uri()+'?mode=ro',uri=True) as db:
-        print(json.dumps({t:evaluate(records(db,args.platform,args.patch,t),query) for t in [3,5,8,10,15]},indent=2))
+        print(json.dumps({t:evaluate(records(db,args.platform,args.patch,t),query) for t in [3,5,8,10,15,20,25,30,35,40]},indent=2))
