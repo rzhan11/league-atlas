@@ -3,17 +3,23 @@ const window={},history={pushState(){},replaceState(){}}, location={hash:""}
 const fs=require('fs'),assert=require('assert')
 let nodes={}
 const document={querySelector:s=>nodes[s]??={focus(){},showModal(){},close(){}}},localStorage={},scrollTo=()=>{}
-eval(['champs','enemy','plans','data','riot','draft','model','timeline','partners','analysis','sim','sim-compare','sim-ui','app'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
+eval(['champs','enemy','plans','data','riot','draft','model','timeline','partners','analysis','sim','sim-compare','sim-ui','opponents','scout','app'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
 let count=0;for(let op of ids){picks=[op];assert(!draft().includes('undefined'));assert(ranked().every((x,i,r)=>!i||r[i-1].score>=x.score))}picks=['Darius','Garen'];assert(ranked().length===5);sortMode='worst';assert(!draft().includes('undefined'))
 for(let a of pool)for(let b of ids)if(a!==b){
 assert(difficulty(a,b)>0)
 select(a,b)
+guideTab(4)
+const card=guide()
+assert(!card.includes('undefined') && card.includes('Likely runes') && card.includes('Level 1 stats'))
+assert(card.includes('Key threat') && card.includes('Likely start'))
+assert(opponents[b].skills.length===5 && opponents[b].skills.every(([title,text])=>title&&text&&card.includes(text)))
+for(let f of card.matchAll(/src="([A-Za-z0-9]+[.]png)"/g)) assert(fs.existsSync(f[1]),f[1])
 for(phase=-1;phase<4;phase++)for(lvl=1;lvl<=(phase?1:8);lvl++){
 let html=guide();if(phase===-1){assert(html.indexOf('Stat shards')>html.indexOf('Runes'));assert(html.split('class="chosen"').length===4)}assert(!html.includes('undefined'));for(let f of html.matchAll(/(?:src="|url\\()([a-zA-Z0-9]+\\.(?:png|jpg))/g)) assert(fs.existsSync(f[1]),f[1]);count++
 }}
 select('Garen','Darius');toggleSave();popup('Saved');assert(marks.includes(key()));toggleSave();popup('Champion');popup('Opponent');go('Coverage');assert(coverage().split('class="cell ').length===316);assert(coverage().includes('47.44%'));go('Lessons');console.log(count,'states OK')
 `)
-eval(['champs','enemy','plans','data','riot','draft','model','timeline','partners','analysis','sim','sim-compare','sim-ui','app'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
+eval(['champs','enemy','plans','data','riot','draft','model','timeline','partners','analysis','sim','sim-compare','sim-ui','opponents','scout','app'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
 smooth=true
 for(let b of ids){
  picks=[b]
@@ -28,7 +34,7 @@ restoreView(null)
 location.hash='#Garen-Darius-analysis';restoreView(null)
 assert(phase===3 && nodes['#app'].innerHTML.includes('Matchup effect'))
 `)
-eval(['champs','enemy','plans','data','riot','draft','model','timeline','partners','analysis','sim','sim-compare','sim-ui','app'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
+eval(['champs','enemy','plans','data','riot','draft','model','timeline','partners','analysis','sim','sim-compare','sim-ui','opponents','scout','app'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
 const sample={points:{'10':{gold:500,xp:120,cs:10,ahead:66,n:122,damage:73,damageN:120,q25:-1,q50:300,q75:600,conditional:{lead500:[68,100]}},'40':{gold:200,xp:150,cs:3,ahead:60,n:101}},levels:{'6':344}}
 riotStats[key()]={region:'NA1',patch:'16.24',...sample,roles:{top:sample,mid:sample}}
 roleSamples.roles.mid={'Ahri-Lux':sample}

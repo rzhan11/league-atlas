@@ -35,6 +35,11 @@ const special=[
 'Use Q speed to break contact after his slow. If he burns Ghost, retreat directly to tower and mark the cooldown. Push the next safe wave while his chase is weaker.']
 function lesson(id,t,label){return '<a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+id+'&t='+t+'s">▷ '+label+'</a>'}
 const alois=lesson('e02_wAgUx4M',93,'AloisNL · Level 1 theory'),mundo=lesson('XmQ-G85j7Us',0,'Dr. Mundo with AloisNL'),spear=i=>lesson('Y2kCuFfQ5EI',[453,584,751,935][i],'Spear Shot · '+['Laning','Post 6','Late game','Combos'][i])
+function guideTab(next){
+ phase=next
+ history.replaceState(null,'','#'+key()+(next===4?'-enemy':next===3?'-analysis':''))
+ render()
+}
 function guide(){
 const a=plans[me],d=difficulty(me,them),[,k,risk,early,windowTip,six]=foes[them],n=lvl-1,keySpell=a[0][n],saved=marks.includes(key())
 const side=(id,i)=>`<div class=side style="background-image:url(${id}.jpg);${id==='Darius'?'background-position:50% 0%':id==='Garen'?'background-position:78% 25%':''}"><button onclick="popup('${i?'Opponent':'Champion'}')"><small>${i?'Opponent':'Your champion'}</small><strong>${nameOf(id)} ${icon('down')}</strong></button></div>`
@@ -51,8 +56,8 @@ ${tip('warn',head+' · '+nameOf(them),matchup)}
 ${tip('clock',xp[n],n?'Approximate timing with full solo experience and no kills. Check your XP bar if you missed minions or shared a wave.':'Watch who reaches the wave first. Count the six opening minions and prepare for level 2 on the next wave.')}
 <div class="split row"><button class=outline onclick="lvl=${lvl===8?1:lvl+1};render();document.querySelector('article').scrollIntoView()">${lvl===8?'Back to level 1':'Next level · '+(lvl+1)}</button><button onclick="go('Lessons')">Wave lessons</button></div>`:
 `<h2>${phase===1?'Mid game':'Late game'} · ${nameOf(me)}</h2>${tip('flag',phase===1?'Side lane & rotations':'Teamfight role',a[9+phase])}${tip('blade','Facing '+nameOf(them),six+' '+risk)}${tip('target',phase===1?'Ahead or behind':'Before a major objective',phase===1?'With a lead, push until someone answers and move first through vision. From behind, collect the wave near your second tower and avoid blind river fights. If you cannot match the side lane, ask for a swap.':'Reset before the fight, clear the nearest side wave and enter river with a teammate. Without Teleport, stay close to the objective. If your ultimate is down, signal the cooldown before your team commits.')}${tip('clock','When to commit',windowTip+' Check that your allies are in reach before following up.')}`
-return `<div class=hero>${side(me,0)+side(them,1)}<div class=versus>VS</div></div>${statBar()}<div class=tabs>${['Build','Lane','Mid','Late','Analysis'].map((t,j)=>`<button class="${phase===j-1?'active':''}" onclick="phase=${j-1};render()">${icon(['blade','tower','flag','crown','grid'][j])}${t}</button>`).join('')}<button class="save ${saved?'on':''}" aria-label="Save matchup" aria-pressed="${saved}" onclick="toggleSave()">${icon('mark')}<span>${saved?'Saved':'Save matchup'}</span></button></div>
-${phase===3?analysisView():`<div class=grid>${phase===-1?setup():'<article>'+stage+'</article>'}<aside><div class=row><h2>Lane plan</h2>${badge(d)}</div><div><h3>${icon('target')}Win condition</h3><p>${a[1]}</p></div><div><h3>${icon('warn')}Key threat</h3><div class=pair>${pic(them+k)} <b>${k}</b> · ${spell(them,k)}</div><p>${risk}</p></div><div><h3>${icon('clock')}Trade window</h3><p>${windowTip}</p></div><div class=links>${phase===-1?'<button class=lock onclick="phase=0;render()">Levels 1–8</button>':''}<button class=outline onclick="vsDraft()">Compare picks</button></div></aside></div>`}
+return `<div class=hero>${side(me,0)+side(them,1)}<div class=versus>VS</div></div>${statBar()}<div class=tabs>${['Build','Enemy','Lane','Mid','Late','Analysis'].map((t,j)=>`<button class="${phase===[-1,4,0,1,2,3][j]?'active':''}" onclick="guideTab(${[-1,4,0,1,2,3][j]})">${icon(['blade','book','tower','flag','crown','grid'][j])}${t}</button>`).join('')}<button class="save ${saved?'on':''}" aria-label="Save matchup" aria-pressed="${saved}" onclick="toggleSave()">${icon('mark')}<span>${saved?'Saved':'Save matchup'}</span></button></div>
+${phase===4?scoutView():phase===3?analysisView():`<div class=grid>${phase===-1?setup():'<article>'+stage+'</article>'}<aside><div class=row><h2>Lane plan</h2>${badge(d)}</div><div><h3>${icon('target')}Win condition</h3><p>${a[1]}</p></div><div><h3>${icon('warn')}Key threat</h3><div class=pair>${pic(them+k)} <b>${k}</b> · ${spell(them,k)}</div><p>${risk}</p></div><div><h3>${icon('clock')}Trade window</h3><p>${windowTip}</p></div><div class=links>${phase===-1?'<button class=lock onclick="phase=0;render()">Levels 1–8</button>':''}<button class=outline onclick="vsDraft()">Compare picks</button></div></aside></div>`}
 <div class="row reference"><button onclick="go('Lessons')">${icon('book')} Lessons</button><button onclick="go('Coverage')">All matchups</button></div>`
 }
 function toggleSave(){marks=marks.includes(key())?marks.filter(t=>t!==key()):[...marks,key()];localStorage.atlas=JSON.stringify(marks);render()}
@@ -96,7 +101,7 @@ function restoreView(v){
   ;({me,them,phase,lvl,page,picks,onlyMains,sortMode,smooth}=v)
  }else{
   let h=location.hash.slice(1),[a,b]=h.split('-')
-  if(pool.includes(a)&&ids.includes(b)&&a!==b){me=a;them=b;phase=h.endsWith('-analysis')?3:-1;lvl=1;page='Guide'}
+  if(pool.includes(a)&&ids.includes(b)&&a!==b){me=a;them=b;phase=h.endsWith('-analysis')?3:h.endsWith('-enemy')?4:-1;lvl=1;page='Guide'}
   else page=['Coverage','Lessons','Sim'].includes(h)?h:'Draft'
  }
  render()
