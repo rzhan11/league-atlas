@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-slim
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
@@ -44,13 +44,14 @@ jobs:
           git archive HEAD:site/dist | tar -x -C _site
           test -s _site/index.html
           test -s _site/riot.txt
+          printf '%s' "$GITHUB_SHA" > _site/revision.txt
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
 
   deploy:
     needs: build
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
       pages: write
@@ -62,3 +63,20 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify the public release
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          base="${SITE_URL%/}"
+          for attempt in {1..12}; do
+            if [[ "$(curl -fsSL --max-time 8 "$base/revision.txt?rev=$GITHUB_SHA")" == "$GITHUB_SHA" ]] &&
+              curl -fsSL --max-time 8 "$base/?rev=$GITHUB_SHA" | grep -F 'src=app.js' >/dev/null &&
+              curl -fsSL --max-time 8 "$base/riot.txt?rev=$GITHUB_SHA" | grep -E '^[a-f0-9-]{36}$' >/dev/null; then
+              echo "Verified $base at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Pages did not serve the expected release at $base"
+          exit 1
