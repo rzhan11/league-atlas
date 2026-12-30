@@ -1,0 +1,5 @@
+
+.collector/
+__pycache__/
+dist/riot.tmp
+snapshot.json
