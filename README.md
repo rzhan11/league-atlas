@@ -13,6 +13,7 @@ The five playable blue roles share one game clock. Explore a top gank, mid reset
 
 - Current site [Toplane Atlas](https://toplane-atlas-9aa15.honeywalrus33.chatgpt.site/#Sim)
 - GitHub Pages target [rzhan11.github.io/toplane-atlas](https://rzhan11.github.io/toplane-atlas/)
-- [Pages settings](https://github.com/rzhan11/toplane-atlas/settings/pages) should use Deploy from a branch, gh-pages, /(root). A private personal repository requires an eligible GitHub plan.
-- Run bash publish-pages.sh from a clone of main after merging a release. It tests and mirrors the committed site/dist tree without force-pushing. The original host deploys independently.
+- In [Pages settings](https://github.com/rzhan11/toplane-atlas/settings/pages), set Source to **GitHub Actions**.
+- [Publish Toplane Atlas](https://github.com/rzhan11/toplane-atlas/actions/workflows/pages.yml) runs the site and model tests on pushes to main and publishes only the committed site/dist files. No Riot credentials are needed. The original host deploys independently.
+- For the first deployment or a retry, choose **Run workflow** on main. The legacy publish-pages.sh script only updates the old gh-pages branch and is unnecessary for Actions deployments.
 - Check the root page, #Sim and riot.txt on the target before changing the Riot product URL. If Riot generates a new verification string for the new domain, replace the public ownership proof on that host. Keep production API keys out of Git and static files.
