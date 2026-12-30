@@ -36,6 +36,7 @@ const special=[
 function lesson(id,t,label){return '<a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+id+'&t='+t+'s">▷ '+label+'</a>'}
 const alois=lesson('e02_wAgUx4M',93,'AloisNL · Level 1 theory'),mundo=lesson('XmQ-G85j7Us',0,'Dr. Mundo with AloisNL'),spear=i=>lesson('Y2kCuFfQ5EI',[453,584,751,935][i],'Spear Shot · '+['Laning','Post 6','Late game','Combos'][i])
 function guideTab(next){
+ if(next!==4)lvl=Math.min(8,lvl)
  phase=next
  history.replaceState(null,'','#'+key()+(next===4?'-enemy':next===3?'-analysis':''))
  render()
@@ -50,7 +51,8 @@ let own=key()==='Garen-Darius'?special[n]:a[lvl+1]
 if(interactions[me]?.[them]&&[2,3,5,7].includes(lvl))matchup=interactions[me][them],head='Matchup detail';let stage=phase===0?`<div class=row><h2>Level by level</h2><span class=eyebrow>Levels 1–8</span></div>
 <div class=levels>${xp.map((x,i)=>`<button aria-label="Level ${i+1}" aria-pressed="${i===n}" class="${i===n?'on':''}" onclick="lvl=${i+1};render()">${i+1}</button>`).join('')}</div>
 <div class="row levelTitle"><div><div class=eyebrow>Level ${lvl}</div><h2>${title}</h2></div><div class=skill>${pic(me+keySpell)}<span><b>${keySpell}</b> · ${spell(me,keySpell)}</span></div></div>
-${tip('wave','Wave management',n?waves[n]:waves[0][d-1])}
+<div class=trLane><h3>${nameOf(them)} · Base cooldowns</h3>${tradeStrip(lvl)}<div class=trNote>${tradeNotes[them+foes[them][1]]||'Haste can shorten these timers.'}</div><button onclick="guideTab(4)">Damage & trade windows ${icon('book')}</button></div>
+${tip('wave','Wave management' ,n?waves[n]:waves[0][d-1])}
 ${tip('blade','Trading pattern',own)}
 ${tip('warn',head+' · '+nameOf(them),matchup)}
 ${tip('clock',xp[n],n?'Approximate timing with full solo experience and no kills. Check your XP bar if you missed minions or shared a wave.':'Watch who reaches the wave first. Count the six opening minions and prepare for level 2 on the next wave.')}

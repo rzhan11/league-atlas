@@ -5,12 +5,12 @@ function scoutView(){
  return `<div class="grid scout">
  <article><div class=eyebrow>${nameOf(them)} · Enemy kit</div>
  <h2>Abilities</h2><p class=scThreat>${foes[them][2]}</p>
- <div class=scOrder><span>Typical levels 1–8</span><div>${foe.order.map((s,i)=>`<b title="Level ${i+1} · ${spell(them,s)}">${s}</b>`).join('')}</div></div>
+ ${tradeControls(lvl)}
  ${foe.skills.map(([title,desc],i)=>{
   const slot='PQWER'[i]
-  return `<div class=scSpell>${pic(them+(i?slot:''))}<div><h3><b>${i?slot:'Passive'}</b> ${title}${slot===watch?'<small>Key threat</small>':''}${slot===foe.order[0]?'<small class=scStart>Likely start</small>':''}</h3><p>${desc}</p></div></div>`
+  return `<div class=scSpell>${pic(them+(i?slot:''))}<div><h3><b>${i?slot:'Passive'}</b> ${title}${slot===watch?'<small>Key threat</small>':''}${slot===foe.order[0]?'<small class=scStart>Likely start</small>':''}</h3><p>${desc}</p>${i?tradeSpell(them,slot,lvl).html:''}</div></div>`
  }).join('')}
- <div class=scNote>Riot Data Dragon · 16.24.1</div></article>
+ <div class=scNote>Riot Data Dragon · 16.24.1 · <a href="https://wiki.leagueoflegends.com/en-us/${encodeURIComponent(nameOf(them).replaceAll(' ','_'))}" target="_blank" rel="noopener">League of Legends Wiki</a> · OP.GG skill order through 15, remaining ranks inferred.</div></article>
  <aside><div><h2>Level 1 stats</h2><table><thead><tr><th scope=col>Base</th><th scope=col>${nameOf(them)}</th><th scope=col>You</th></tr></thead>
  <tbody>${labels.map((label,i)=>`<tr><th scope=row>${label}</th><td>${foe.stats[i]}</td><td>${you.stats[i]}</td></tr>`).join('')}</tbody></table>
  <div class=scNote>Before items, runes and passive effects. You’re playing ${nameOf(me)}.</div></div>

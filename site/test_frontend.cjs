@@ -3,7 +3,29 @@ const window={},history={pushState(){},replaceState(){}}, location={hash:""}
 const fs=require('fs'),assert=require('assert')
 let nodes={}
 const document={querySelector:s=>nodes[s]??={focus(){},showModal(){},close(){}}},localStorage={},scrollTo=()=>{}
-eval(['champs','enemy','plans','data','riot','draft','model','timeline','partners','analysis','sim','sim-compare','sim-ui','opponents','scout','app'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
+eval(['champs','enemy','plans','data','riot','draft','model','timeline','partners','analysis','sim','sim-compare','sim-ui','opponents','trade-data','trade','scout','app'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
+for(const id of ids){
+ assert.equal(tradeData[id][1].slice(0,8),opponents[id].order.join(''))
+ for(let lv=1;lv<=18;lv++){
+  let points=0
+  for(const k of tradeKeys){
+   const t=tradeSpell(id,k,lv)
+   points+=t.rank
+   assert(!/undefined|NaN|@[a-z]|null|Infinity/.test(t.html+t.timer),id+k+lv)
+   assert(t.rank?t.html.includes('Rank '+t.rank):t.timer.startsWith('Lv '))
+  }
+  assert.equal(points,lv+(id==='Jayce'?1:0),id+lv)
+ }
+}
+assert.equal(tradeSpell('Darius','E',3).timer,'26s')
+assert.equal(tradeSpell('Darius','Q',4).timer,'7.75s')
+assert.equal(tradeSpell('Darius','R',5).rank,0)
+assert(tradeSpell('Darius','R',6).html.includes('125'))
+assert.equal(tradeSpell('Pantheon','Q',1).timer,'4.4s tap · 11s throw')
+assert.equal(tradeSpell('TahmKench','R',6).timer,'120s')
+assert(tradeSpell('Gnar','Q',1).timer.includes('Mega'))
+assert(tradeSpell('Fiora','Q',1).html.includes('6.5s'))
+console.log('46 kits × 18 levels passed')
 let count=0;for(let op of ids){picks=[op];assert(!draft().includes('undefined'));assert(ranked().every((x,i,r)=>!i||r[i-1].score>=x.score))}picks=['Darius','Garen'];assert(ranked().length===5);sortMode='worst';assert(!draft().includes('undefined'))
 for(let a of pool)for(let b of ids)if(a!==b){
 assert(difficulty(a,b)>0)
@@ -19,7 +41,7 @@ let html=guide();if(phase===-1){assert(html.indexOf('Stat shards')>html.indexOf(
 }}
 select('Garen','Darius');toggleSave();popup('Saved');assert(marks.includes(key()));toggleSave();popup('Champion');popup('Opponent');go('Coverage');assert(coverage().split('class="cell ').length===316);assert(coverage().includes('47.44%'));go('Lessons');console.log(count,'states OK')
 `)
-eval(['champs','enemy','plans','data','riot','draft','model','timeline','partners','analysis','sim','sim-compare','sim-ui','opponents','scout','app'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
+eval(['champs','enemy','plans','data','riot','draft','model','timeline','partners','analysis','sim','sim-compare','sim-ui','opponents','trade-data','trade','scout','app'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
 smooth=true
 for(let b of ids){
  picks=[b]
@@ -34,7 +56,7 @@ restoreView(null)
 location.hash='#Garen-Darius-analysis';restoreView(null)
 assert(phase===3 && nodes['#app'].innerHTML.includes('Matchup effect'))
 `)
-eval(['champs','enemy','plans','data','riot','draft','model','timeline','partners','analysis','sim','sim-compare','sim-ui','opponents','scout','app'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
+eval(['champs','enemy','plans','data','riot','draft','model','timeline','partners','analysis','sim','sim-compare','sim-ui','opponents','trade-data','trade','scout','app'].map(x=>fs.readFileSync(x+'.js','utf8')).join('\n')+`
 const sample={points:{'10':{gold:500,xp:120,cs:10,ahead:66,n:122,damage:73,damageN:120,q25:-1,q50:300,q75:600,conditional:{lead500:[68,100]}},'40':{gold:200,xp:150,cs:3,ahead:60,n:101}},levels:{'6':344}}
 riotStats[key()]={region:'NA1',patch:'16.24',...sample,roles:{top:sample,mid:sample}}
 roleSamples.roles.mid={'Ahri-Lux':sample}

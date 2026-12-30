@@ -22,3 +22,25 @@
 @media(max-width:900px){.tabs{gap:10px}.tabs button:not(.save) svg,.tabs .save span{display:none}}
 @media(max-width:550px){.tabs{gap:5px;overflow-x:auto}.tabs button{font-size:13px;flex-shrink:0;padding-inline:0}.tabs .save{padding:0 5px}.scSpell{grid-template-columns:34px 1fr;gap:10px}}
 .scout table th,.scout table th:first-child{position:static;background:none}
+.trHeader,.trStrip>div,.trStrip{display:flex;align-items:center;gap:8px}
+.trHeader{justify-content:space-between;margin-top:20px}
+.trHeader select{background:#172436;color:#eef4ff;border:1px solid #394960;padding:7px 10px;border-radius:7px;font:inherit;font-size:14px}
+.levels.trLevels{margin:12px 0;gap:5px}
+.levels.trLevels button{flex-direction:column;gap:0;height:56px;line-height:1.3;padding:0}
+.trLevels small{font-size:12px;opacity:.8}
+.trStrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:6px}
+.trStrip>div{background:#192637;border-radius:7px;padding:8px;flex-wrap:wrap;gap:5px;font-size:14px}
+.trStrip img{width:24px;height:24px;border-radius:4px}
+.trStrip span,.trValues b,.trWindow strong{color:var(--gold);font-variant-numeric:tabular-nums}
+.trStrip .trOff{opacity:.6}
+.trOff span,.trValues span,.trLocked{color:var(--muted)}
+.trStrip .trWatch{box-shadow:inset 0 0 0 1px var(--gold)}
+.trWindow{margin:12px 0 0}
+.trWindow strong{margin-right:6px}
+.trValues,.trLocked{display:block;background:#0c141f;margin-top:10px;border-radius:8px;padding:10px 12px;font-size:14px}
+.trValues span{margin-right:5px}
+.trNote{color:var(--blue);font-size:14px;margin-top:7px}
+.trLane{border-top:1px solid var(--edge);padding-top:15px;margin-top:18px}
+.trLane button{color:var(--blue);font-size:14px;margin-top:8px}
+@media(max-width:610px){.trStrip{grid-template-columns:1fr 1fr}.trHeader{flex-wrap:wrap}}
+.trLocked summary{cursor:pointer;color:var(--blue)}.trLevels button{display:flex;align-items:center;justify-content:center}.scout .scNote a{color:var(--blue)}
