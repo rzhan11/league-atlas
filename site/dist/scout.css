@@ -61,3 +61,19 @@
 .pointMax b{color:var(--red);font-weight:600}
 .skillPath details,.skillPath summary{border:0;margin:6px 0 0;padding:0;font-size:14px}
 @media(max-width:600px){.skillPath .pointGrid{gap:4px;grid-template-columns:60px repeat(var(--levels),minmax(0,1fr))}.pointGrid .point{height:39px}.pointGrid .point b{width:100%;line-height:16px;font-size:12px;border-radius:0}.pointLabel strong{font-size:11px}.skillPath small,.pointMax{font-size:11px}.pointMax{gap:4px 8px}}
+
+/* Ability effects use the same palette in the guide and compact labels. */
+.fx-c{--fx:#ff9eaa}
+.fx-s{--fx:#80dcff}
+.fx-h{--fx:#79e6b2}
+.fx-p{--fx:#c4afff}
+.fx-m{--fx:#72dedb}
+.fx-d{--fx:#eac58b}
+.fxText{color:var(--fx);font-weight:650}
+.fxList{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 8px}
+.fxList .fx{display:inline-block;font-size:12px;font-weight:650;line-height:1.5;letter-spacing:.01em;color:var(--fx);padding:2px 8px;border-radius:5px;background:color-mix(in srgb,var(--fx) 9%,#101722);border:1px solid color-mix(in srgb,var(--fx) 24%,transparent)}
+.ownSpell{display:grid;grid-template-columns:32px 1fr;gap:12px;margin:14px 0;font-size:14px;text-align:left}
+.ownSpell img{width:32px;height:32px;border-radius:6px}
+.ownSpell .fxList{margin:4px 0}
+.levelTitle+.fxList{justify-content:flex-end}
+@media(max-width:620px){.levelTitle+.fxList{justify-content:flex-start}}

@@ -8,7 +8,7 @@ function scoutView(){
  ${tradeControls(lvl)}
  ${foe.skills.map(([title,desc],i)=>{
   const slot='PQWER'[i]
-  return `<div class=scSpell>${pic(them+(i?slot:''))}<div><h3><b>${i?slot:'Passive'}</b> ${title}${slot===watch?'<small>Key threat</small>':''}${slot===foe.order[0]?'<small class=scStart>Likely start</small>':''}</h3><p>${desc}</p>${i?tradeSpell(them,slot,lvl).html:''}</div></div>`
+  return `<div class=scSpell>${pic(them+(i?slot:''))}<div><h3><b>${i?slot:'Passive'}</b> ${title}${slot===watch?'<small>Key threat</small>':''}${slot===foe.order[0]?'<small class=scStart>Likely start</small>':''}</h3>${effectBadges(them,slot)}<p>${desc}</p>${i?tradeSpell(them,slot,lvl).html:''}</div></div>`
  }).join('')}
  <div class=scNote>Riot Data Dragon · 16.24.1 · <a href="https://wiki.leagueoflegends.com/en-us/${encodeURIComponent(nameOf(them).replaceAll(' ','_'))}" target="_blank" rel="noopener">League of Legends Wiki</a> · OP.GG skill order through 15, remaining ranks inferred.</div></article>
  <aside><div><h2>Level 1 stats</h2><table><thead><tr><th scope=col>Base</th><th scope=col>${nameOf(them)}</th><th scope=col>You</th></tr></thead>
