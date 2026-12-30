@@ -49,7 +49,7 @@ let matchup=[early,early,risk,windowTip,risk,six,windowTip,six][n]
 let head=['Opening trade','Their level-up','Key threat','Punish window','Before you push','Enemy level 6','Punish window','Before you rotate'][n]
 let own=key()==='Garen-Darius'?special[n]:a[lvl+1]
 if(interactions[me]?.[them]&&[2,3,5,7].includes(lvl))matchup=interactions[me][them],head='Matchup detail';let stage=phase===0?`<div class=row><h2>Level by level</h2><span class=eyebrow>Levels 1–8</span></div>
-<div class=levels>${xp.map((x,i)=>`<button aria-label="Level ${i+1}" aria-pressed="${i===n}" class="${i===n?'on':''}" onclick="lvl=${i+1};render()">${i+1}</button>`).join('')}</div>
+${skillGrid(lvl)}
 <div class="row levelTitle"><div><div class=eyebrow>Level ${lvl}</div><h2>${title}</h2></div><div class=skill>${pic(me+keySpell)}<span><b>${keySpell}</b> · ${spell(me,keySpell)}</span></div></div>
 <div class=trLane><h3>${nameOf(them)} · Base cooldowns</h3>${tradeStrip(lvl)}<div class=trNote>${tradeNotes[them+foes[them][1]]||'Haste can shorten these timers.'}</div><button onclick="guideTab(4)">Damage & trade windows ${icon('book')}</button></div>
 ${tip('wave','Wave management' ,n?waves[n]:waves[0][d-1])}

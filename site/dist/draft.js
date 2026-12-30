@@ -65,7 +65,7 @@ let note=magic?'Magic resistance helps with repeated spell damage.':auto?'Cheap 
 let extra=heals?(me==='Mordekaiser'?'Oblivion Orb':['DrMundo','Sion'].includes(me)?'Bramble Vest':"Executioner's Calling"):null
 let trees={Garen:['Sorcery','Resolve'],Mordekaiser:['Precision','Resolve'],Pantheon:['Precision','Sorcery'],Sion:['Resolve','Inspiration'],DrMundo:['Resolve','Inspiration'],Darius:['Precision','Sorcery'],Warwick:['Precision','Resolve']}[me]
 let line=(h,arr,map=items)=>`<div class=buildline><small>${h}</small><div>${arr.map(v=>`<span>${pic(map[v])}${v}</span>`).join('')}</div></div>`
-return `<div class="panel build"><div class=twocol><div><h2>Items</h2>${line('Start',start)}${line('Boots',[boots])}${line('Core build',core)}${summoners()}</div><div><h2>Runes</h2>${line(trees[0],r.slice(0,4),perks)}${line(trees[1],r.slice(4),perks)}${shardGrid(a)}</div></div>
+return `<div class="panel build">${skillGrid()}<div class=twocol><div><h2>Items</h2>${line('Start',start)}${line('Boots',[boots])}${line('Core build',core)}${summoners()}</div><div><h2>Runes</h2>${line(trees[0],r.slice(0,4),perks)}${line(trees[1],r.slice(4),perks)}${shardGrid(a)}</div></div>
 <details><summary>First recall & situational buys</summary>${line('If pressured',[recall])}<p>${note} If you’re ahead, prioritize components for ${core[0]}.</p>${extra?line('If healing is deciding fights',[extra])+'<p>'+ (extra==='Bramble Vest'?'Applies healing reduction when they attack you. Skip it if they can heal without hitting you.':'Apply damage before their heal. Delay this purchase if your team already covers healing reduction.')+'</p>':''}<p>${foes[them][2]}</p></details>
 </div>`
 }

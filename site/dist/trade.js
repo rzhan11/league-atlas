@@ -102,7 +102,33 @@ function enemyLevel(level){
 function tradeControls(level){
  const order=tradeData[them][1]
  return `<div class=trHeader><b>Enemy level ${level}</b><select aria-label="Enemy level" onchange="enemyLevel(+this.value)">${[...order].map((k,i)=>`<option value="${i+1}" ${i+1===level?'selected':''}>Level ${i+1} · ${k}</option>`).join('')}</select></div>
- <div class="levels trLevels">${[...order.slice(0,8)].map((k,i)=>`<button class="${i+1===level?'on':''}" onclick="enemyLevel(${i+1})" aria-label="Enemy level ${i+1}, learn ${k}" aria-pressed="${i+1===level}">${i+1}<small>${k}</small></button>`).join('')}</div>
+ ${skillGrid(level)}
  ${tradeStrip(level)}<p class=trWindow>${enemyWindow(level)}</p>
  <div class=scNote>Typical skill order · Base cooldowns before haste. Damage is before defenses, using base AD at this level. Health, AP and bonus AD terms depend on the actual fight. Items and buffs can change these numbers. Bonus damage excludes the normal attack.</div>`
+}
+
+function skillPath(id,own){
+ const typical=tradeData[id][1]
+ return own?plans[id][0]+typical.slice(8):typical
+}
+function skillGrid(active=0){
+ const row=(id,own,start,end)=>{
+  const path=skillPath(id,own)
+  const cells=[...path.slice(start,end)].map((k,i)=>{
+   const lv=start+i+1,desc=nameOf(id)+' · Level '+lv+' · '+k+' · '+spell(id,k)
+   const cell=`class="point point${k} ${active===lv?'current':''}" aria-label="${desc}" title="${desc}"`
+   const icon=`${pic(id+k)}<b>${k}</b>`
+   if(own&&lv>8)return `<span role="img" ${cell}>${icon}</span>`
+   return `<button type="button" ${cell} onclick="lvl=${lv};guideTab(${own?0:4})">${icon}</button>`
+  }).join('')
+  return `<div class="pointLabel ${own?'mine':''}"><strong>${nameOf(id)}</strong><small>${own?'You':'Likely'}</small></div>${cells}`
+ }
+ const group=(start,end)=>`<div class=pointGrid style="--levels:${end-start}"><small>Level</small>${Array.from({length:end-start},(_,i)=>`<small class="${active===i+start+1?'now':''}">${i+start+1}</small>`).join('')}${row(me,true,start,end)}${row(them,false,start,end)}</div>`
+ const max=(id,own)=>{
+  const path=skillPath(id,own)
+  return [...'QWE'].sort((a,b)=>path.lastIndexOf(a)-path.lastIndexOf(b)).join(' → ')
+ }
+ return `<div class=skillPath><h3>Ability order</h3>${group(0,8)}
+ <div class=pointMax><span>Max order</span><b>${nameOf(me)} · ${max(me,true)}</b><b>${nameOf(them)} · ${max(them,false)}</b></div>
+ <details ${active>8?'open':''}><summary>Levels 9–18</summary>${group(8,13)}${group(13,18)}<p class=scNote>Enemy picks are estimates. The last three points fill remaining ranks.</p></details></div>`
 }
