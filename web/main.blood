@@ -121,7 +121,7 @@ fn pair(d: Data, role: str, home: str, away: str) -> str {
             if r[0] == role && r[1] == id {
                 let added = seen.insert(r[2].clone())
                 assert added
-                out.push("<div class='hidden measured b${r[2]}'><strong>${r[3]}%</strong> win · ${r[4]} games</div>")
+                out.push("<div class='hidden measured b${r[2]}'>${r[3]}% win · ${r[4]} games</div>")
             }
         }
         out.push("<small>Matchup win rate — no sample</small>")
@@ -143,16 +143,16 @@ fn pair(d: Data, role: str, home: str, away: str) -> str {
             out.push("<details class='hidden b${e[0]}'><summary>Counters vs ${e[1]} · 100+ games</summary>")
             for p in picks {
                 let name = d.names.get(p[1]) ?? "Unknown"
-                out.push("<div class=row>$name <b>${p[3]}%</b><small>${p[4]} games</small></div>")
+                out.push("<div class=row>$name <b>${p[3]}%</b> ${p[4]} games</div>")
             }
             out.push("</details>")
         }
     }
-    out.push("<div class=grid>")
-    for slot in ["a","b"] {
-        out.push("<div>")
-        for r in d.roster { out.push("<article class='hidden $slot${r[0]}'>${profile(d,role,r)}</article>") }
-        out.push("</div>")
+    // A role has just one card per champion. Place it under whichever pick
+    // is active. A mirror pick spans both columns without overlapping cards.
+    out.push("<div class='grid deck'>")
+    for r in d.roster {
+        out.push("<article class='hidden a${r[0]} b${r[0]}'>${profile(d,role,r)}</article>")
     }
     out.push("</div></div></section>")
     out
@@ -163,9 +163,10 @@ fn page(d: Data, role: str, home: str, away: str, style: str) -> str {
     for r in d.roster {
         for slot in ["a","b"] {
             let key = "$slot${r[0]}"
-            let selected = ".choices:has(.combobox[data-combobox-initialized]>input[type=hidden][value='$key'],.combobox:not([data-combobox-initialized])+select option[value='$key']:checked)+.match"
+            let selected = ".choices:has(>.pick>.combobox[data-combobox-initialized]>input[value='$key'],>.pick>.combobox:not([data-combobox-initialized])+select>option[value='$key']:checked)+.match"
+            let column = if slot == "a" { "grid-column-start:1" } else { "grid-column-end:3" }
             if slot == "b" { out.push("$selected .measured.$key ~ small{display:none}") }
-            out.push("$selected .$key{display:block}")
+            out.push("$selected .$key{display:block;$column}")
         }
     }
     out.push("</style><header><h1>League <b>Atlas</b></h1><a href='lab.html'>Early game lab ↗</a></header><nav>")

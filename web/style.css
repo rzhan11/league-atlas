@@ -53,3 +53,10 @@ footer{margin:2rem 0;font-size:.85rem}
 .combobox [role=option]{padding:.5rem .7rem;border-radius:.4rem;cursor:pointer}
 .combobox [role=option][aria-selected=true]::after{content:"✓";float:right}
 .combobox [data-empty=true] [role=status]{display:block;text-align:center;padding:.8rem}
+/* Keep filtering and scrolling local to the open search menu. */
+.combobox [data-popover]{contain:layout paint style}
+.match{contain:layout style}
+.deck{align-items:start}
+.deck article{grid-row:1;min-width:0}
+.measured{font-weight:650;color:var(--aqua)}
+.row{font-size:.9rem;color:#bdcce0}
