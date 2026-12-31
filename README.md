@@ -13,9 +13,8 @@ The five playable blue roles share one game clock. Explore a top gank, mid reset
 
 ## Deployment
 
-- Alternate site [League Atlas](https://toplane-atlas-9aa15.honeywalrus33.chatgpt.site/)
 - GitHub Pages [rzhan11.github.io/league-atlas](https://rzhan11.github.io/league-atlas/)
 - In [Pages settings](https://github.com/rzhan11/league-atlas/settings/pages), set Source to **GitHub Actions**.
-- [Publish League Atlas](https://github.com/rzhan11/league-atlas/actions/workflows/pages.yml) runs the site and model tests on pushes to main and publishes only the committed site/dist files. No Riot credentials are needed. The original host deploys independently.
+- [Publish League Atlas](https://github.com/rzhan11/league-atlas/actions/workflows/pages.yml) runs the site and model tests on pushes to main and publishes only the committed site/dist files. No Riot credentials are needed.
 - For the first deployment or a retry, choose **Run workflow** on main. The legacy publish-pages.sh script only updates the old gh-pages branch and is unnecessary for Actions deployments.
 - Check the root page, #Sim and riot.txt on the target before changing the Riot product URL. If Riot generates a new verification string for the new domain, replace the public ownership proof on that host. Keep production API keys out of Git and static files.
