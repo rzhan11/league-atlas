@@ -44,10 +44,19 @@ fn kit(r: Vec<str>) -> str {
         for tag in r[j+2].split("|") {
             if tag.len() > 1 { out.push("<em class='${tag[0..1]}'>${tag[1..tag.len()]}</em>") }
         }
-        out.push("<p>${r[j+1]}</p>")
+        out.push("<p>${r[j+1].replace("%i:OnHit% ","")}</p>")
         if i > 0 {
-            out.push("<small>Base cooldown by rank · ${r[j+3]} s</small>")
-            if !r[j+4].is_empty() { out.push("<p>${r[j+4]}</p>") }
+            let timer = match (r[0],i) {
+                ("Gangplank",3) => "Recharge · 17 / 16 / 15 / 14 / 13 s",
+                ("Teemo",4) => "Recharge · 35 / 30 / 25 s",
+                ("Rumble",3) => "Recharge · 6 s",
+                ("Singed",1) => "Toggle · 1 s",
+                ("TahmKench",4) => "Cooldown · 120 / 100 / 80 s",
+                _ => "Data Dragon timer · ${r[j+3]} s"
+            }
+            out.push("<small>$timer</small>")
+            if !r[j+4].is_empty() { let value = r[j+4].replace("@morde","level bonus").replace("@hammer","stance bonus").replace("@slam","level-based damage").replace("@shen","level bonus").replace("@tahm","level bonus")
+                out.push("<p>$value</p>") }
         }
     }
     out.push("</details>")

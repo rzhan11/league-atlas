@@ -1,0 +1,23 @@
+name: Riot data freshness
+on:
+  schedule:
+    - cron: '35 15 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Compare latest Data Dragon release and champion source
+        shell: bash
+        run: |
+          set -euo pipefail
+          origin=https://ddragon.leagueoflegends.com
+          latest=$(curl -fsSL --retry 3 "$origin/api/versions.json" | jq -er '.[0]')
+          if [[ "$latest" != "16.24.1" ]]; then
+            echo "::error::Riot released $latest. Review changes and refresh the League Atlas snapshot before updating this pin."
+            exit 1
+          fi
+          curl -fsSL --retry 3 "$origin/cdn/$latest/data/en_US/championFull.json" -o championFull.json
+          echo '2066acb17de237b49ded27069a28c526c5d0226d119527fac42a3c21f48654c2  championFull.json' | sha256sum -c -

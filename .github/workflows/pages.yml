@@ -4,8 +4,6 @@ on:
   push:
     branches: [main, blood-port]
   workflow_dispatch:
-  schedule:
-    - cron: '18 13 * * 3'
 permissions:
   contents: read
 concurrency:
@@ -45,11 +43,6 @@ jobs:
           for page in index jungle mid adc support lab; do test -s "public/$page.html"; done
           if grep -Eiq '<[[:space:]]*(script|iframe|object|embed)|[[:space:]]on[a-z]+[[:space:]]*=|javascript:' public/*.html; then exit 1; fi
           printf '%s' "$GITHUB_SHA" > public/revision.txt
-      - name: Alert on new Riot dataset
-        if: github.event_name == 'schedule'
-        run: |
-          curl -fsSL --retry 3 https://ddragon.leagueoflegends.com/api/versions.json -o "$RUNNER_TEMP/versions"
-          test "$(jq -r '.[0]' "$RUNNER_TEMP/versions")" = "16.24.1"
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
         with:

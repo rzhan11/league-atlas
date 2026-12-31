@@ -16,7 +16,7 @@ fn allowed(path: str) -> bool {
         let img = parts[2].split(".")
         if img.len() == 2 && !img[0].is_empty() && (img[1] == "jpg" || img[1] == "png") { return true }
     }
-    ["README.md",".gitignore",".github/workflows/pages.yml","web/style.css",
+    ["ROADMAP.md","site/early.json",".github/workflows/data.yml","README.md",".gitignore",".github/workflows/pages.yml","web/style.css",
      "research/README.md","pipeline/README.md","model/research/snapshot.json",
      "site/dist/abilities.webp","site/dist/riot.txt","site/dist/.nojekyll","data/tips.tsv","data/plans.tsv","data/pairs.tsv",
      "data/roster.tsv","data/rates.tsv","data/icons.tsv","data/builds.tsv"].to_vec().contains(path)
