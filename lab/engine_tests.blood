@@ -1,0 +1,84 @@
+namespace lab
+
+test "solo level two comes after the opening wave" {
+    let (s, _) = step(start(.Top), .Farm)
+    let (t, _) = step(s, .Farm)
+    assert s.cs == 2
+    assert t.cs == 5
+    assert t.xp == 279 && level(t.xp) == 1
+    let (u, _) = step(t, .Farm)
+    assert level(u.xp) == 2
+    assert t.bank == 112
+}
+
+test "gank secures a kill before the enemy heals" {
+    let (g, _) = step(start(.Jungle), .Gank)
+    let (c, _) = step(start(.Jungle), .Clear)
+    assert g.enemy == 0
+    assert g.in_lane
+    assert g.bank == c.bank + 215
+    assert c.camps == 2
+    assert c.cs == 16
+}
+
+test "spending at base conserves earnings and costs two farm turns" {
+    let (r, _) = step(start(.Mid), .Recall)
+    assert r.spent == 600
+    assert r.bank + r.spent == 880
+    assert r.hp == 100
+    assert r.wave == 0
+    assert actions(r).len() == 1
+    let (s, _) = step(r, .Return)
+    assert s.cs == 25 && s.in_lane
+}
+
+test "wards reduce gank damage and surviving support earns no CS" {
+    let (w, _) = step(start(.Support), .Ward)
+    let (d, _) = step(start(.Support), .Trade)
+    assert w.hp > d.hp
+    assert w.ward == 75 && w.cs == 0
+    assert d.reset == 2
+    assert d.hp == 0
+}
+
+fn check_tree(s: State, n: i64) -> i64 {
+    assert s.hp >= 0 && s.hp <= 100
+    assert s.enemy >= 0 && s.enemy <= 100
+    assert s.wave >= -2 && s.wave <= 2
+    if n == 0 { return 1 }
+    let count: i64 = 0
+    for a in actions(s) {
+        let (t, _) = step(s, a)
+        assert t.clock == s.clock + 15
+        assert t.bank + t.spent >= s.bank + s.spent
+        assert t.xp >= s.xp && t.cs >= s.cs
+        count += check_tree(t, n - 1)
+    }
+    assert count > 0
+    count
+}
+
+test "every role can play a full minute through all branches" {
+    for role in [Role.Top, Role.Jungle, Role.Mid, Role.Bot, Role.Support] {
+        assert check_tree(start(role), 4) > 0
+    }
+}
+
+test "delaying a gank gives the enemy a chance to ward" {
+    let (s, _) = step(start(.Jungle), .Clear)
+    let (g, _) = step(s, .Gank)
+    assert s.red_vision
+    assert g.enemy > 0
+}
+
+test "the large monster bonus applies six times and first bonus once" {
+    let s = start(.Jungle)
+    let (a, _) = step(s, .Clear)
+    let (b, _) = step(a, .Clear)
+    let (c, _) = step(b, .Clear)
+    assert s.xp == 676 && level(s.xp) == 3
+    assert a.xp == 836 && b.xp == 1011 && c.xp == 1211
+    assert c.cs == 24 && level(c.xp) == 4
+    assert c.bank == s.bank + 85 + 90 + 80 + 3*PASSIVE
+    assert lane_xp(true, true) == 121 && lane_xp(false, true) == 60
+}

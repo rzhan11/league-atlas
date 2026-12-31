@@ -1,0 +1,5 @@
+Package {
+    name: "viewer"
+    entry: "viewer.main"
+    caps: [.Process, .Stdio, .Clock]
+}

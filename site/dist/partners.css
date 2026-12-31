@@ -1,5 +1,0 @@
-.partners .ally-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:16px 0}
-.partners .ally-tabs button{border:1px solid #334153;border-radius:7px;background:#192332;color:#c1ccdc;padding:8px 2px;min-height:40px}
-.partners .ally-tabs button[aria-pressed=true]{background:#302b23;color:var(--gold);border-color:#b69861}
-.partners .ally-tabs button:hover{border-color:var(--gold)}
-@media(max-width:440px){.partners .ally-tabs button{font-size:13px}.partners .ally-tabs{gap:4px}}

@@ -4,3 +4,5 @@
 __pycache__/
 .collector/
 .DS_Store
+/public/
+.blood/

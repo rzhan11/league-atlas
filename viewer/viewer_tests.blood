@@ -1,0 +1,26 @@
+namespace viewer
+
+test "game data shows only scoreboard values" {
+    let game = r#"{"gameTime":67.12,"gameMode":"CLASSIC","mapNumber":11,"extra":1}"#
+    let players = r#"[{"championName":"Lux","team":"ORDER","level":3,"riotId":"hidden","scores":{"kills":1,"deaths":0,"assists":3,"creepScore":12,"wardScore":3.0},"items":[{"displayName":"Boots","count":1}]}]"#
+    let out = format_game(game, players)?
+    assert out == "League Atlas · 1:07\n\nBlue team\nLux · L3 · 1/0/3 · 12 CS · Boots\n\nRed team\n"
+}
+
+test "mode check and control character filtering" {
+    assert format_game(r#"{"gameTime":42,"gameMode":"ARAM","mapNumber":12}"#, "[]")? == "Waiting for a Rift match.\n"
+    assert clean("Ab\ncd\r") == "Abcd"
+}
+
+test "only fixed local HTTPS requests with CA validation" {
+    for stats in [true, false] {
+        let cmd = request(stats)
+        assert cmd.program == "/usr/bin/curl"
+        assert cmd.args.len() == 12
+        assert cmd.args[0] == "-q"
+        assert cmd.args[9] == "--cacert"
+        assert cmd.args[10] == "/dev/stdin"
+        assert cmd.args[11] == if stats { "https://127.0.0.1:2999/liveclientdata/gamestats" } else { "https://127.0.0.1:2999/liveclientdata/playerlist" }
+        assert riot_ca().len == 1493
+    }
+}

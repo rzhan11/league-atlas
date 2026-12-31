@@ -1,7 +1,0 @@
-dist/
-__pycache__/
-.env*
-*.db*
-*.sqlite*
-*.jsonl
-.venv/

@@ -1,0 +1,73 @@
+namespace viewer
+
+@derive(std.Json)
+struct Game { gameMode: str, mapNumber: u64, gameTime: f64 }
+@derive(std.Json, Copy)
+struct Score { kills: u64, deaths: u64, assists: u64, creepScore: u64 }
+@derive(std.Json)
+struct Item { displayName: str }
+@derive(std.Json)
+struct Player { championName: str, team: str, level: u64, scores: Score, items: Vec<Item> }
+
+fn clean(text: str) -> str {
+    let safe = ""
+    for byte in std.bytes.of_str(text) {
+        if byte >= 32 && byte <= 126 { safe.push_byte(byte) }
+        if safe.len >= 80 { break }
+    }
+    safe
+}
+
+fn format_game(stats: str, players: str) -> str fails { std.json.Bad } {
+    let game = std.json.decode<Game>(stats)?
+    if game.mapNumber != 11 || game.gameMode != "CLASSIC" { return "Waiting for a Rift match.\n" }
+    let roster = std.json.decode<Vec<Player>>(players)?
+    let sec = std.num.clamp(game.gameTime, 0.0, 86400.0).to_u64()
+    let pad = if sec % 60 < 10 { "0" } else { "" }
+    let out = "League Atlas · ${sec / 60}:${pad}${sec % 60}\n"
+    for team in ["ORDER", "CHAOS"] {
+        out.push(if team == "ORDER" { "\nBlue team\n" } else { "\nRed team\n" })
+        for p in roster {
+            if p.team != team { continue }
+            let s = p.scores
+            out.push("${clean(p.championName)} · L${p.level} · ${s.kills}/${s.deaths}/${s.assists} · ${s.creepScore} CS")
+            for item in p.items { out.push(" · ${clean(item.displayName)}") }
+            out.push("\n")
+        }
+    }
+    out
+}
+
+fn request(stats: bool) -> std.sys.Command {
+    let cmd = std.sys.command("/usr/bin/curl")
+    cmd.env = .Some(Vec.new<str>())
+    cmd.timeout_ns = 3000000000
+    for arg in ["-q", "--noproxy", "*", "--silent", "--fail", "--max-time", "2", "--max-filesize", "2000000", "--cacert", "/dev/stdin"] {
+        cmd.args.push(arg.clone())
+    }
+    cmd.args.push(if stats { "https://127.0.0.1:2999/liveclientdata/gamestats" } else { "https://127.0.0.1:2999/liveclientdata/playerlist" })
+    cmd
+}
+
+fn fetch(stats: bool) -> str needs { std.sys.Process } fails { std.sys.IoError } {
+    let child = std.sys.spawn_io(request(stats), .{ stdin: .Pipe, stdout: .Capture, stderr: .Capture, own_group: true, reset_sigpipe: true })?
+    child.write_all(riot_ca()) catch {
+        std.sys.IoError { .. } => {
+            child.abort()
+            fail std.sys.io(.BrokenPipe, "/usr/bin/curl")
+        }
+    }
+    let result = child.close()?
+    if result.status == .Code(0) { result.stdout } else { "" }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    while true {
+        let stats = fetch(true)?
+        let body = if stats == "" { "Waiting for League. Check client or certificate.\n" } else {
+            format_game(stats, fetch(false)?) ?? "Cannot read match data.\n"
+        }
+        std.sys.Stdio.write_out(body)?
+        std.sys.Clock.sleep(std.time.Duration { ns: 6000000000 })
+    }
+}

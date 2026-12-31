@@ -1,0 +1,161 @@
+namespace lab
+
+// A bounded decision tree. One tick is 15 seconds. Gold excludes the starting item.
+@derive(Copy, Eq)
+enum Role { Top, Jungle, Mid, Bot, Support }
+@derive(Copy, Eq)
+enum Action { Farm, Push, Trade, Recall, Ward, Retreat, Clear, Gank, Return, Rotate }
+struct State {
+    role: Role,
+    clock: i64,
+    hp: i64 = 100,
+    enemy: i64 = 100,
+    bank: i64 = 0,
+    spent: i64 = 0,
+    cs: i64 = 0,
+    xp: i64 = 0,
+    wave: i64 = 0,
+    ward: i64 = 0,
+    reset: i64 = 0,
+    in_lane: bool = true,
+    red_vision: bool = false,
+    camps: i64 = 3
+}
+
+fn start(role: Role) -> State {
+    match role {
+        .Top => State { role, clock: 90 },
+        .Jungle => State { role, clock: 180, hp: 82, enemy: 37, bank: 402, cs: 3*CAMP_CS, xp: opening_xp(), wave: -1, in_lane: false },
+        .Mid => State { role, clock: 240, hp: 35, bank: 850, cs: 25, xp: 1500, wave: 2 },
+        .Bot | .Support => State { role, clock: 225, hp: 55, bank: if role == .Bot { 707 } else { 352 }, cs: if role == .Bot { 23 } else { 0 }, xp: 837, wave: 1 }
+    }
+}
+
+fn actions(s: State) -> Vec<Action> {
+    let v = Vec.new<Action>()
+    if s.reset > 0 {
+        v.push(.Return)
+    } else if s.role == .Jungle {
+        if s.in_lane {
+            v.push(.Rotate)
+            if s.enemy > 0 { v.push(.Trade) }
+        } else {
+            if s.camps > 0 { v.push(.Clear) }
+            if s.enemy > 0 { v.push(.Gank) }
+        }
+        v.push(.Recall)
+    } else if s.role == .Support {
+        if s.ward == 0 { v.push(.Ward) }
+        v.push(.Retreat)
+        v.push(.Trade)
+        v.push(.Recall)
+    } else {
+        v.push(.Farm)
+        v.push(.Push)
+        v.push(.Trade)
+        if s.role == .Bot && s.ward == 0 { v.push(.Ward) }
+        if s.role != .Top { v.push(.Recall) }
+    }
+    v
+}
+
+fn level(xp: i64) -> i64 {
+    if xp >= LEVEL_SIX { 6 } else if xp >= LEVEL_FIVE { 5 } else if xp >= LEVEL_FOUR { 4 } else if xp >= LEVEL_THREE { 3 } else if xp >= LEVEL_TWO { 2 } else { 1 }
+}
+
+fn step(before: State, a: Action) -> (State, str) {
+    let s = before.clone()
+    let msg = ""
+    let duo = s.role == .Bot || s.role == .Support
+    let farmer = s.role != .Support && s.role != .Jungle
+    let pressure: i64 = if a == .Push { 3 } else if a == .Farm || s.role == .Support { 1 } else { 0 }
+    let red_push = !s.in_lane || a == .Recall || s.clock == 90
+    let red: i64 = if red_push { 3 } else { 1 }
+    if a == .Recall {
+        let spent = s.bank / SHOP_STEP * SHOP_STEP
+        s.spent += spent
+        s.bank -= spent
+        s.hp = 100
+        s.in_lane = false
+        s.reset = 1
+        msg = "Spent ${spent}g. Walk back next turn. "
+    } else if a == .Return {
+        s.reset -= 1
+        if s.reset == 0 {
+            s.hp = 100
+            s.in_lane = s.role != .Jungle
+            msg = "Back in position. No farm during travel. "
+        } else {
+            msg = "Respawned. Walk back next turn. "
+        }
+    } else if a == .Rotate {
+        s.in_lane = false
+        msg = "Back in upper jungle. "
+    } else if a == .Clear {
+        let camp = upper_camp(s.camps)
+        s.camps -= 1
+        s.bank += camp.gold
+        s.cs += CAMP_CS
+        s.xp += camp.base_xp + LARGE_XP
+        s.hp -= CAMP_COST
+        msg = "${camp.name} · +${camp.gold}g · +${camp.base_xp + LARGE_XP} XP. "
+    } else {
+        if a == .Ward { s.ward = WARD_SECONDS }
+        if a == .Gank { s.in_lane = true }
+        if a == .Trade || a == .Gank {
+            let power = s.spent / SHOP_STEP + level(s.xp) - level(start(s.role).xp)
+            let base: i64 = if a == .Gank { GANK_HIT } else { TRADE_HIT }
+            let raw_hit = std.num.max(0i64, base - WAVE_HIT * s.wave + power)
+            let spotted = a == .Gank && s.red_vision
+            if spotted { msg.push("A ward spotted your approach. ") }
+            let hit = if spotted { raw_hit * SPOTTED_PERCENT / 100 } else { raw_hit }
+            let dmg = std.num.min(s.enemy, hit)
+            s.enemy -= dmg
+            s.hp -= if s.wave == 2 { TOWER_COUNTER } else { COUNTER }
+            msg = "Dealt ${dmg}% HP. "
+            if s.wave == 2 { msg.push("Tower hit you. ") }
+            if s.enemy == 0 {
+                s.bank += KILL_GOLD
+                s.xp += KILL_XP
+                msg.push("Kill secured, +${KILL_GOLD}g. ")
+            }
+        }
+        if duo && s.clock == 225 {
+            let dmg: i64 = if s.ward > 0 { RIVER_WARDED } else if a == .Retreat { RIVER_BACK } else { RIVER_EXPOSED }
+            s.hp -= dmg
+            msg.push("River gank cost bot ${dmg}% HP. ")
+        } else if (s.clock == 120 || s.clock == 255) && s.enemy > 0 {
+            s.hp -= if s.wave == -2 { TOWER_SHELTER } else { TRADE_HIT }
+            msg.push("Enemy traded into you. ")
+        }
+        if s.hp <= 0 {
+            s.hp = 0
+            s.reset = 2
+            s.in_lane = false
+            msg.push("Killed. Lose 30 seconds. ")
+        } else {
+            let count: i64 = if !farmer { 0 } else if a == .Trade || a == .Ward { 1 } else if a == .Push || s.wave == -2 || s.clock % 30 == 15 { 3 } else { 2 }
+            s.cs += count
+            let melee = (before.clock - start(s.role).clock) % (2*TURN) == 0
+            s.bank += count * if melee { MELEE_GOLD } else { CASTER_GOLD }
+            s.xp += if a == .Gank { GANK_XP } else if a == .Retreat { RETREAT_XP } else { lane_xp(melee, duo || s.role == .Jungle) }
+            if farmer { msg.push("Collected $count CS. ") }
+            if a == .Ward { msg.push("Ward active. ") }
+            s.hp = std.num.min(100i64, s.hp + if a == .Retreat { BACK_REGEN } else { REGEN })
+        }
+    }
+    if s.role == .Jungle && s.enemy > 0 && s.clock == 180 {
+        s.red_vision = true
+        msg.push("Red top warded river. ")
+    }
+    if s.clock > 90 { s.bank += if s.role == .Support { SUPPORT_INCOME } else { PASSIVE } }
+    if s.enemy > 0 { s.enemy = std.num.min(100i64, s.enemy + REGEN) }
+    if s.wave == 2 || s.wave == -2 {
+        msg.push(if s.wave == 2 { "Wave crashed into red tower. " } else { "Wave crashed into blue tower. " })
+        s.wave = 0
+    } else if pressure > red { s.wave += 1 } else if pressure < red { s.wave -= 1 }
+    if s.ward > 0 { s.ward -= TURN }
+    if level(s.xp) > level(before.xp) { msg.push("Level up. ") }
+    s.clock += TURN
+    (s, msg)
+}

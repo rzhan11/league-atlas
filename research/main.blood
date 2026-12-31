@@ -1,0 +1,118 @@
+namespace research
+
+struct Snapshot {
+    patch: str
+    traits: Map<str,Map<str,f64>>
+    edges: Vec<(str,str,f64,u64)>
+    duos: Map<str,Map<str,Vec<f64>>>
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, std.NotFound, Invalid } {
+    provide { std.sys.Host } {
+        let args=std.os.args()
+        if args.len()==2 && args[0]=="--context" {
+            let sample=std.json.decode<Context>(std.sys.Fs.read_text(args[1])?)?
+            std.sys.Stdio.write_out("${std.json.encode(forecast(sample)?)}\n")?
+            return
+        }
+        let text = std.sys.Fs.read_text("../model/research/snapshot.json")?
+        let c = std.json.Cursor.new(text)
+        let rows = c.field("edges")?
+        let edges = Vec.new<(str,str,f64,u64)>()
+        loop {
+            let .Some(row) = rows.next_elem()? else { break }
+            edges.push((row.index(0)?.as_str()?,row.index(1)?.as_str()?,row.index(2)?.as_f64()?,row.index(3)?.as_u64()?))
+        }
+        let data = Snapshot { patch: c.field("patch")?.as_str()?, traits: c.field("traits")?.decode()?, duos:c.field("duos")?.decode()?, edges }
+        let names = data.traits.keys_view().to_vec()
+        names.sort()
+        if args.len()==1 && args[0]=="--list" {
+            std.sys.Stdio.write_out("${std.text.join(names," ")}\n")?
+            return
+        }
+        let exportAll = args.len()==1 && args[0]=="--export"
+        if !exportAll && (args.len()!=2 || !names.contains(args[0]) || !names.contains(args[1]) || args[0]==args[1]) {
+            std.sys.Stdio.eprintln("Pass two distinct IDs from --list, or --export")
+            fail .Usage
+        }
+        let n = names.len()
+        let records = prepare(data,names)?
+        let (rank,penalty) = choose(records,n)
+        let base = held_out(records,n,0,72.0)
+        let latent = held_out(records,n,rank,penalty)
+        let (prior,pooled) = pool(records,n,rank,penalty)
+        let m = fit(records,n,rank,penalty,6,false)
+        let stride = 2*rank+1
+        let cells = Map.new<str,Cell>()
+        let games:u64 = 0
+        let held:u64 = 0
+        for i in 0..records.len() {
+            let e=records[i]
+            games += e.n.to_u64()
+            if e.fold==0 { held+=1 }
+            for rev in [false,true] {
+                let x = if rev { e.b } else { e.a }
+                let y = if rev { e.a } else { e.b }
+                let sign:f64 = if rev { -1.0 } else { 1.0 }
+                let expected = sigmoid(sign*prior[i])
+                let estimate = sigmoid(sign*pooled[i])
+                let cell = Cell {
+                    expected: pct(expected), estimate: pct(estimate), special: pct(estimate-expected),
+                    base: pct(sigmoid(m.w[stride*x]-m.w[stride*y])),
+                    games:e.n.to_u64(), observed:pct(if rev {1.0-e.p} else {e.p})
+                }
+                cells.insert("${names[x]}-${names[y]}",cell)
+            }
+        }
+        let cv = Metrics { pairs:records.len(), games, rank, penalty, heldOut:held,
+            baseline: ErrorRate { maePP:base }, latent: ErrorRate { maePP:latent } }
+        if exportAll {
+            let profiles = Map.new<str,Profile>()
+            for x in 0..n { profiles.insert(names[x].clone(),profile(m,records,names,x)) }
+            let result = Export { patch:data.patch.clone(),cv,profiles,cells,duos:data.duos.clone() }
+            std.sys.Stdio.write_out("${std.json.encode(result)}\n")?
+        } else {
+            let a=args[0].clone()
+            let b=args[1].clone()
+            let cell = cells.get("$a-$b")?
+            let x:u64=0
+            for k in 0..n { if names[k]==a { x=k } }
+            let response = Query {
+                patch:data.patch.clone(), matchup:cell, cv, profile:profile(m,records,names,x),
+                traits:data.traits.get(a)?, jungleAcrossAllOpponents: data.duos.lookup(a) ?? Map.new<str,Vec<f64>>(),
+                champion:a, opponent:b
+            }
+            std.sys.Stdio.write_out("${std.json.encode(response)}\n")?
+        }
+    }
+}
+
+@derive(Copy)
+enum Invalid { Usage, SnapshotError, Coverage, Chronology }
+fn pct(p:f64) -> f64 { std.f64.round(p*10000.0)/100.0 }
+
+fn prepare(data:Snapshot,names:Vec<str>) -> Vec<Edge> fails { std.NotFound,Invalid } {
+    let index=Map.new<str,u64>()
+    for i in 0..names.len() { index.insert(names[i].clone(),i) }
+    let result=Vec.new<Edge>()
+    let seen=Set.new<u64>()
+    let size=names.len()
+    if size<4 || data.edges.len()!=size*(size-1)/2 { fail .SnapshotError }
+    let folds=Vec.new<u64>()
+    let seed:u64=2026
+    for i in 0..data.edges.len() {
+        folds.push(i%6)
+        let j=random(mut seed)%(i+1)
+        let tmp=folds[j]
+        folds[j]=i%6
+        folds[i]=tmp
+    }
+    for row in data.edges {
+        let a=index.get(row.0)?
+        let b=index.get(row.1)?
+        let key=if a<b { a*size+b } else { b*size+a }
+        if a==b || !seen.insert(key) || row.2<=0.0 || row.2>=100.0 || row.3==0 { fail .SnapshotError }
+        result.push(Edge { a,b,p:row.2/100.0,n:row.3.to_f64(),fold:folds[result.len()] })
+    }
+    result
+}

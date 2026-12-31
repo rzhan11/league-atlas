@@ -1,0 +1,137 @@
+namespace research
+
+@derive(Copy)
+struct Edge { a:u64, b:u64, p:f64, n:f64, fold:u64 }
+
+struct Model { rank:u64, w:Vec<f64> }
+
+fn sigmoid(x:f64) -> f64 { 1.0 / (1.0 + std.f64.exp(-x)) }
+
+fn Model.score(m:Model, a:u64, b:u64) -> f64 {
+    let i = a * (2*m.rank+1)
+    let j = b * (2*m.rank+1)
+    let z = m.w[i]-m.w[j]
+    for k in 1..=m.rank {
+        z += m.w[i+k]*m.w[j+m.rank+k] - m.w[j+k]*m.w[i+m.rank+k]
+    }
+    z
+}
+
+// Reproducible Park-Miller stream. State fits in 31 bits.
+fn random(mut state:u64) -> u64 {
+    state = (state * 48271) % 2147483647
+    state
+}
+
+fn fit(edges:Vec<Edge>, count:u64, rank:u64, penalty:f64, omit:u64, validation:bool) -> Model {
+    let stride = 2*rank + 1
+    let size = count*stride
+    let seed:u64 = 71
+    let model = Model { rank, w: Vec.filled<f64>(size,0.0) }
+    for i in 0..size {
+        model.w[i] = random(mut seed).to_f64() / 2147483647.0 * 0.08 - 0.04
+    }
+    let g = Vec.filled<f64>(size,0.0)
+    let velocity = Vec.filled<f64>(size,0.0)
+    let variance = Vec.filled<f64>(size,0.0)
+    // Full-batch Adam with decaying steps on penalized binomial loss.
+    for t in 0..260 {
+        for i in 0..size {
+            g[i] = model.w[i] * (if i%stride == 0 { 72.0 } else { penalty })
+        }
+        for e in edges {
+            if e.fold == omit || (validation && e.fold == 0) { continue }
+            let i = e.a * stride
+            let j = e.b * stride
+            let err = e.n*(sigmoid(model.score(e.a,e.b))-e.p)
+            g[i] += err
+            g[j] -= err
+            for k in 1..=rank {
+                g[i+k] += err * model.w[j+k+rank]
+                g[j+k] -= err * model.w[i+k+rank]
+                g[i+k+rank] -= err * model.w[j+k]
+                g[j+k+rank] += err * model.w[i+k]
+            }
+        }
+        let step = 0.016*(1.0-t.to_f64()/260.0)
+        for i in 0..size {
+            velocity[i] = 0.9*velocity[i] + 0.1*g[i]
+            variance[i] = 0.99*variance[i] + 0.01*g[i]*g[i]
+            model.w[i] -= step*velocity[i]/(std.f64.sqrt(variance[i])+0.00000001)
+        }
+    }
+    model
+}
+
+fn choose(edges:Vec<Edge>, size:u64) -> (u64,f64) {
+    let winner:(u64,f64) = (0,72.0)
+    let best:f64 = 1e30
+    for rank in 0..4 {
+        for penalty in [72.0f64,150.0,350.0,650.0] {
+            if (rank==0) != (penalty==72.0) { continue }
+            let loss:f64 = 0.0
+            for f in 1..6 {
+                let m = fit(edges,size,rank,penalty,f,true)
+                for e in edges {
+                    if e.fold==f {
+                        let d = sigmoid(m.score(e.a,e.b))-e.p
+                        loss += e.n*d*d
+                    }
+                }
+            }
+            if loss<best { best=loss; winner=(rank,penalty) }
+        }
+    }
+    winner
+}
+
+fn held_out(edges:Vec<Edge>, size:u64, rank:u64, penalty:f64) -> f64 {
+    let m = fit(edges,size,rank,penalty,0,false)
+    let total:f64 = 0.0
+    let n:f64 = 0.0
+    for e in edges {
+        if e.fold==0 {
+            n += e.n
+            total += e.n*std.f64.abs(sigmoid(m.score(e.a,e.b))-e.p)
+        }
+    }
+    100.0*total/n
+}
+
+fn noise(e:Edge) -> f64 { 1.0/(e.n*e.p*(1.0-e.p)) }
+
+fn pool(edges:Vec<Edge>, size:u64, rank:u64, penalty:f64) -> (Vec<f64>, Vec<f64>) {
+    let prior = Vec.filled<f64>(edges.len(),0.0)
+    let residual = Vec.filled<f64>(edges.len(),0.0)
+    let weight:f64 = 0.0
+    let total:f64 = 0.0
+    for f in 0..6 {
+        let m = fit(edges,size,rank,penalty,f,false)
+        for i in 0..edges.len() {
+            let e = edges[i]
+            if e.fold != f { continue }
+            prior[i] = m.score(e.a,e.b)
+            let d = std.f64.ln(e.p/(1.0-e.p))-prior[i]
+            residual[i] = d
+            total += e.n*(d*d-noise(e))
+            weight += e.n
+        }
+    }
+    let v = if total>0.0 { total/weight } else { 0.0 }
+    for i in 0..edges.len() {
+        residual[i] = prior[i] + residual[i]*v/(v+noise(edges[i]))
+    }
+    (prior,residual)
+}
+
+test "antisymmetric score and complement" {
+    let m=Model { rank:1, w:[0.2,0.5,0.3,0.3,0.8,0.4] }
+    assert std.f64.abs(m.score(0,1)+0.14)<0.00001
+    assert std.f64.abs(sigmoid(m.score(0,1))+sigmoid(m.score(1,0))-1.0)<0.00001
+}
+
+test "regularized estimate pulls toward even odds" {
+    let m=fit([Edge { a:0,b:1,p:0.6,n:1000.0,fold:0 }],2,0,72.0,6,false)
+    let p=sigmoid(m.score(0,1))
+    assert p>0.58 && p<0.6
+}
