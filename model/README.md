@@ -1,6 +1,6 @@
-# Toplane Model
+# League Atlas Model
 
-A standalone research repository for Toplane Atlas. It includes the normalized 16.24 snapshot, a query CLI, a reproducible latent matchup model, and an experimental top plus jungle model. No credentials or player IDs are included.
+A standalone research repository for League Atlas. It includes the normalized 16.24 snapshot, a query CLI, a reproducible latent matchup model, and an experimental top plus jungle model. No credentials or player IDs are included.
 
 ## Run locally
 

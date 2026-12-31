@@ -9,7 +9,7 @@ wave:'M2 6q2-3 5 0t5 0 5 0 5 0 M2 12q2-3 5 0t5 0 5 0 5 0 M2 18q2-3 5 0t5 0 5 0 5
 target:'M22 12a10 10 0 1 1-10-10 M17 12a5 5 0 1 1-5-5 M12 12L22 2 M17 7V3 M17 7h4',
 warn:'M12 3L2 21h20z M12 10v5 M12 18v.1',close:'M5 5l14 14 M5 19L19 5',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2'}
 function icon(k){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[k]+'"/></svg>'}
-let me='Garen',them='Darius',lvl=1,phase=-1,page='Draft',marks=JSON.parse(localStorage.atlas||'[]')
+let me='Garen',them='Darius',lvl=1,phase=-1,page='All',marks=JSON.parse(localStorage.atlas||'[]')
 const $=s=>document.querySelector(s),nameOf=id=>champs[id][0],pic=id=>'<img alt="" src="'+id+'.png">',spell=(id,k)=>champs[id][' QWER'.indexOf(k)],key=()=>me+'-'+them
 const difficulty=(id,op)=>+foes[op][0][pool.indexOf(id)]
 const badge=d=>d?'<span class="badge d'+d+'"><i></i>'+['','Favored','Even','Hard'][d]+'</span>':'—'
@@ -90,20 +90,22 @@ function lessons(){return `<h1>Lessons</h1><p>Practice one decision per game. Th
 <div class=panel><h2>Dr. Mundo with AloisNL</h2><p>Count the minions you could have secured with a cleaver from safety. Watch when the player steps forward to farm with E and what happens to the wave afterward.</p><div class=links>${mundo}</div></div>
 <div class=panel><h2>Reference notes</h2><p>The guide combines champion plans with matchup-specific threats and estimated solo XP timings. Skill paths are suggested defaults. Recheck your XP bar after missed farm, shared waves or kills.</p><div class=links><a href="https://mogzy.lol/docs/mechanics/wave-economy/level-breakpoints">Solo XP reference</a><a href="https://www.leagueoflegends.com/en-us/champions/">Riot champion abilities</a></div></div>`}
 function saveView(){
- history.replaceState({me,them,phase,lvl,page,picks:[...picks],onlyMains,sortMode,smooth},'')
+ history.replaceState({me,them,phase,lvl,page,explorer,picks:[...picks],onlyMains,sortMode,smooth},'')
 }
 function go(p){
  saveView()
  page=p
- history.pushState(null,'',p==='Guide'?'#'+key():'#'+p)
+ history.pushState(null,'',p==='All'?atlasURL():p==='Guide'?'#'+key():'#'+p)
  render();scrollTo(0,0)
 }
 function restoreView(v){
  if(v?.page){
+  if(v.explorer)explorer=v.explorer
   ;({me,them,phase,lvl,page,picks,onlyMains,sortMode,smooth}=v)
  }else{
   let h=location.hash.slice(1),[a,b]=h.split('-')
-  if(pool.includes(a)&&ids.includes(b)&&a!==b){me=a;them=b;phase=h.endsWith('-analysis')?3:h.endsWith('-enemy')?4:-1;lvl=1;page='Guide'}
+  if(!h||h==='All'||h.startsWith('All/')){page='All';parseAtlas(h)}
+  else if(pool.includes(a)&&ids.includes(b)&&a!==b){me=a;them=b;phase=h.endsWith('-analysis')?3:h.endsWith('-enemy')?4:-1;lvl=1;page='Guide'}
   else page=['Coverage','Lessons','Sim'].includes(h)?h:'Draft'
  }
  render()
@@ -111,8 +113,8 @@ function restoreView(v){
 window.onpopstate=e=>restoreView(e.state)
 
 function render(){
-$('#nav').innerHTML=['Draft','Guide','Coverage','Sim'].map((p,i)=>`<button class="${page===p?'active':''}" onclick="${p==='Guide'&&page==='Draft'&&picks.length===1?'popup(\'Champion\',\''+picks[0]+'\')':'go(\''+p+'\')'}">${icon(['target','blade','grid','clock'][i])}${['Draft','Matchup','Coverage','Early game'][i]}</button>`).join('')
+$('#nav').innerHTML=['All','Draft','Guide','Coverage','Sim'].map((p,i)=>`<button class="${page===p?'active':''}" onclick="${p==='Guide'&&page==='Draft'&&picks.length===1?'popup(\'Champion\',\''+picks[0]+'\')':'go(\''+p+'\')'}">${icon(['tower','target','blade','grid','clock'][i])}${['All lanes','Top draft','Top guide','Pool','Early game'][i]}</button>`).join('')
 $('#saved').innerHTML=icon('mark')+'Saved'+(marks.length?' ('+marks.length+')':'')
-$('#app').innerHTML=page==='Sim'?simulationView():page==='Draft'?draft():page==='Guide'?colorGuide(guide()):page==='Coverage'?coverage():lessons()
+$('#app').innerHTML=page==='All'?colorGuide(atlasView()):page==='Sim'?simulationView():page==='Draft'?draft():page==='Guide'?colorGuide(guide()):page==='Coverage'?coverage():lessons()
 }
 restoreView(history.state)

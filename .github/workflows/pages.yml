@@ -1,4 +1,4 @@
-name: Publish Toplane Atlas
+name: Publish League Atlas
 
 on:
   push:
@@ -34,6 +34,7 @@ jobs:
           node site/test_frontend.cjs
           node site/test_sim.cjs
           python -m pip install -r model/requirements.txt
+          python site/test_live.py
           python site/test_collector.py
           python site/test_lanes.py
           python model/test_context.py
