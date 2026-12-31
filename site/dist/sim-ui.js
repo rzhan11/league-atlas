@@ -157,5 +157,5 @@ function simulationView(){
  ${state.done?'<h3>10 minutes reached</h3><button class="sl-hot" onclick="simPreset('+preset+')">Try again</button>':`<h3>Choose an action <small>+15 sec</small></h3><div class="sl-actions">${controls}</div>`}`}
  <div class="sl-events" aria-live="polite">${(state.events.length?state.events:['Control one blue role each turn. Other players move automatically. Use Undo to try another decision.']).map(e=>'<p>'+e+'</p>').join('')}</div></div></div>
  ${typeof simCompare==='function'&&!editing?simCompare(state,role):''}
- <p class="sl-note">Practice model · Both teams are visible. Positions are approximate. Outcomes follow simplified rules and don’t predict live games.</p></div>`
+ <p class="sl-note">Practice model · Each turn represents 15 seconds. Uses early camp and minion values without level scaling, jungle treats or catch-up XP. Movement, wave timing, combat, vision, passive gold and last hits are approximations.</p></div>`
 }

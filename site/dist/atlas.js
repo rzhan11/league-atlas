@@ -1,5 +1,12 @@
 Object.assign(kitEffects,extraEffects)
 // Role explorer. IDs in links are always checked against the embedded roster.
+// Data Dragon championFull order, eight champions per row, P Q W E R.
+const kitRows=new Map(Object.keys(roster).map((id,i)=>[id,i]))
+function spellIcon(id,key){
+ const n=kitRows.get(id),k='PQWER'.indexOf(key)
+ if(n==null||k<0)return ''
+ return `<span aria-hidden="true" class="abilityArt" style="background-position:-${(n%8*5+k)*48}px -${Math.floor(n/8)*48}px"></span>`
+}
 const lanes={top:'Top',jungle:'Jungle',mid:'Mid',adc:'Bot',support:'Support'}
 const presets={top:['Garen','Darius'],jungle:['Warwick','LeeSin'],mid:['Ahri','Yasuo'],adc:['Jhin','Kaisa','Lux','Morgana'],support:['Lux','Morgana','Jhin','Kaisa']}
 const atlasIds=Object.keys(roster).sort((a,b)=>roster[a].name.localeCompare(roster[b].name))
@@ -100,7 +107,7 @@ function axTurn(id,r,lv,enemy){
  if(!s)return `<p>${who(id)} · No standard order here. Check which spell they learned.</p>`
  const has=t=>s.effects.some(e=>e[0]===t)
  const action=enemy?(has('c')?'Bait the control spell before committing.':has('p')?'Wait for the defensive effect to end.':has('m')?'Watch for a second dash before chasing.':'Look for a short trade after the cast.'):(has('c')?'Save this to interrupt their entry or set up follow-up.':has('p')?'Keep it for their highest damage spell.':has('h')?'Use the sustain to recover after short trades.':'Use this when they commit to a last-hit or camp.')
- return `<div class=axTurn><strong>${who(id)} · ${s.k} · ${s.title}</strong> <b>${s.timer}</b>${effectBadges(id,s.k)}<p>${action} ${tradeNotes[id+s.k]||''}</p></div>`
+ return `<div class=axTurn><strong>${spellIcon(id,s.k)}${who(id)} · ${s.k} · ${s.title}</strong> <b>${s.timer}</b>${effectBadges(id,s.k)}<p>${action} ${tradeNotes[id+s.k]||''}</p></div>`
 }
 function axBench(role,a,b){
  const sample=roleSamples.roles?.[role==='adc'?'bot':role]?.[a+'-'+b]
@@ -152,7 +159,7 @@ function axKit(){
  ${roster[id].skills.map(([name,desc],i)=>{
  const k='PQWER'[i],s=skills[i-1]
  const detailed=i&&tradeData[id]&&axPath(id,r).slice(0,lv)===tradeData[id][1].slice(0,lv)
- return `<div class=axGroup><h3><b class=gold>${i?k:'Passive'}</b> · ${name}</h3>${effectBadges(id,k)}<p>${desc}</p>${i?(detailed?tradeSpell(id,k,lv).html:`<div class=trValues><b>${s.timer}</b> · ${s.cd.some(x=>x>0)?s.cd.join(' / ')+' s':'No standard timer'}</div>`):''}</div>`
+ return `<div class=axGroup><h3>${spellIcon(id,k)}<b class=gold>${i?k:'Passive'}</b> · ${name}</h3>${effectBadges(id,k)}<p>${desc}</p>${i?(detailed?tradeSpell(id,k,lv).html:`<div class=trValues><b>${s.timer}</b> · ${s.cd.some(x=>x>0)?s.cd.join(' / ')+' s':'No standard timer'}</div>`):''}</div>`
  }).join('')}</article>`
 }
 function axViewer(){

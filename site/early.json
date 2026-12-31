@@ -1,0 +1,20 @@
+{
+  "sourcePrefix":"https://wiki.leagueoflegends.com/en-us/",
+  "campFields":["spawnSeconds","respawnSeconds","gold","baseXp","units"],
+  "unitFields":["count","hp","ad","attackSpeed","armor","magicResist","gold","xp"],
+  "levelOneCamps":{
+    "Red_Brambleback":[55,300,90,95,[[1,2300,66,0.493,42,42,90,95]]],
+    "Blue_Sentinel":[55,300,90,95,[[1,2300,66,0.493,42,42,90,95]]],
+    "Murk_Wolf":[55,135,85,80,[[1,1600,30,0.625,42,42,55,50],[2,630,10,0.625,20,20,15,15]]],
+    "Raptor":[55,135,75,70,[[1,1200,17,0.667,42,42,35,20],[5,500,7,1,20,20,8,10]]],
+    "Gromp":[67,135,80,120,[[1,2050,70,0.425,42,42,80,120]]],
+    "Krug":[67,135,109,121,[[1,1350,57,0.613,42,42,15,15],[1,650,20,0.613,20,20,10,10],[6,60,13,0.613,20,20,14,16]]]
+  },
+  "Rift_Scuttler":{"spawnSeconds":175,"respawnSeconds":150,"goldRange":[55,121],"xpRange":[100,150],"firstXpMultiplier":0.2,"firstHpMultiplier":0.65},
+  "Mosstomper_Seedling":{"largeXp":80,"firstExtraXp":150,"earliestBonusTreatSeconds":150,"bonusTreatIntervalSeconds":60,"bonusTreatGold":20},
+  "Experience_(champion)":{"cumulative":[0,280,660,1140,1720,2400,3180,4060,5040,6120,7300,8580,9960,11440,13020,14700,16480,18360,20340,22420],"duoSharePerPlayer":0.65},
+  "Minion":{"firstWaveSeconds":30,"intervalBefore14Minutes":30,"earlyCannonEvery":3},
+  "Melee_minion":{"baseGold":20,"xp":62,"hp":465,"ad":11,"attackSpeed":1.25},
+  "Caster_minion":{"baseGold":14,"xp":31,"hp":284,"ad":21,"attackSpeed":0.667},
+  "Siege_minion":{"baseGold":50,"xp":75,"hp":835,"ad":37.5,"attackSpeed":1,"goldPerUpgrade":1}
+}

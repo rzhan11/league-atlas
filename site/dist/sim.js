@@ -2,6 +2,13 @@
 const RiftSim=(()=>{
  const lanes=['top','mid','bot'], roles=['top','jungle','mid','bot','support'],teams=['blue','red']
  const graph={top:['upper'],upper:['top','mid','lower'],mid:['upper','lower'],lower:['mid','bot','upper'],bot:['lower']}
+ // Early camp totals before scaling. Jungle starter XP applies only to the jungler.
+ const sideCamps={
+  blueBuff:[['Blue Sentinel',90,95,300],['Gromp',80,120,135],['Wolves',85,80,135]],
+  redBuff:[['Red Brambleback',90,95,300],['Krugs',109,121,135],['Raptors',75,70,135]]
+ }
+ const starter={large:80,first:150}
+ const minions={melee:[20,62],caster:[14,31],siege:[50,75],duoShare:.65}
  const xpCurve=[0,280,660,1140,1720,2400,3180,4060,5040,6120,7300,8580,9960,11440,13020,14700,16480,18360]
  const clone=o=>JSON.parse(JSON.stringify(o)), clip=(v,lo,hi)=>Math.min(hi,Math.max(lo,v))
  const home=(r,t)=>r==='support'?'bot':r==='jungle'?(t==='blue'?'lower':'upper'):r
@@ -119,8 +126,12 @@ const RiftSim=(()=>{
    }else if(a==='clear'){
     const camp=s.camps[t][pos],i=camp.findIndex(v=>v<=s.time)
     if(i>=0){
-     camp[i]=s.time+135;gain(p,84,p.level===1?280:128,4);p.hp=Math.max(1,p.hp-4)
-     if(t==='blue'&&r===role)announce(t,r,'cleared a camp for 84g.')
+     const side=(pos==='upper')===(t==='blue')?'blueBuff':'redBuff'
+     const [name,gold,base,respawn]=sideCamps[side][i]
+     const xp=base+(r==='jungle'?starter.large+(p.campsCleared?0:starter.first):0)
+     p.campsCleared=(p.campsCleared||0)+1
+     camp[i]=s.time+respawn;gain(p,gold,xp,4);p.hp=Math.max(1,p.hp-4)
+     if(t==='blue'&&r===role)announce(t,r,'cleared '+name+' for '+gold+'g and '+xp+' XP.')
     }
    }
    gain(p,tick===0?0:r==='support'?44:30)
@@ -176,8 +187,12 @@ const RiftSim=(()=>{
      let count=a==='wait'?0:a==='back'?(contested?0:1):a==='trade'||a==='ward'?1:a==='push'||!contested||crash?3:tick%2?3:2
      if(!farmers.includes(x))count=0
      else count=Math.floor(count/farmers.length)
-     const xp=Math.round(150*(units.length===1?1:1.24/units.length)*(a==='back'&&contested?.66:1)*(a==='gank'?.33:1))
-     gain(p,count*19+(tick%6===5&&count>=2?40:0),xp,count)
+     // Resolve one half-wave per turn. CS is independent of proximity XP.
+     const [goldEach,xpEach]=tick%2?minions.caster:minions.melee
+     const cannon=tick%6===5,secures=cannon&&count>=2
+     const share=units.length===1?1:2*minions.duoShare/units.length
+     const xp=Math.round((3*xpEach+(cannon?minions.siege[1]:0))*share*(a==='back'&&contested?.66:1)*(a==='gank'?.33:1))
+     gain(p,count*goldEach+(secures?minions.siege[0]:0),xp,count+Number(secures))
      if(t==='blue'&&role===r&&count>0)events.push('Collected '+count+' CS in '+lane+'.')
     }
     s.wards[t][lane]=Math.max(0,s.wards[t][lane]-15)

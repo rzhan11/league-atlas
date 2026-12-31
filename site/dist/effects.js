@@ -78,6 +78,6 @@ function colorGuide(html){
 function ownEffects(){
  return `<details class=ownKit><summary>${nameOf(me)} · Ability effects</summary>${opponents[me].skills.map(([name],i)=>{
   const slot='PQWER'[i]
-  return `<div class=ownSpell>${pic(me+(i?slot:''))}<div><strong>${i?slot:'Passive'} · ${name}</strong>${effectBadges(me,slot)}</div></div>`
+  return `<div class=ownSpell>${spellIcon(me,slot)}<div><strong>${i?slot:'Passive'} · ${name}</strong>${effectBadges(me,slot)}</div></div>`
  }).join('')}</details>`
 }

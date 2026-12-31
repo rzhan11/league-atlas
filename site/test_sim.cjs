@@ -176,3 +176,15 @@ console.log('Simulator UI presets, role controls, comparisons and undo passed')
 `
 ].join('\n'))
 ui(assert)
+
+const rules=require('./early.json').levelOneCamps
+let clear=R.create()
+for(const name of ['Red_Brambleback','Krug','Raptor']){
+ const time=clear.time,before=clear.blue.jungle
+ clear=R.step(clear,'jungle','clear')
+ const row=rules[name]
+ assert.equal(clear.blue.jungle.xp-before.xp,row[3]+80+(before.campsCleared?0:150))
+ assert.equal(clear.camps.blue.lower[clear.blue.jungle.campsCleared-1],time+row[1])
+}
+assert.equal(clear.blue.jungle.xp,676)
+assert.equal(R.step(R.step(R.create(),'top','farm'),'top','farm').blue.top.xp,279)
