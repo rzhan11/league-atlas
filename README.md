@@ -2,7 +2,7 @@
 
 [Public guide](https://rzhan11.github.io/league-atlas/) · [Builds](https://github.com/rzhan11/league-atlas/actions)
 
-This branch ports the application, tests and source policy to Blood 0.0.28. GitHub Pages serves generated HTML with native selects and CSS. No application scripts or Riot credentials are shipped. Use Clang 19 and [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.28).
+This branch ports the application, tests and source policy to Blood 0.0.28. Blood generates the markup and native selectors. The Pages workflow packages the pinned Basecoat 1.5.2 browser component for keyboard search. All first-party code stays in Blood. No Riot credentials are shipped. Use Clang 19 and [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.28).
 
 ## Build and check
 
@@ -17,7 +17,7 @@ From the repository root run the following in Bash.
     (cd lab && blood run) > public/lab.html
     cp site/dist/{abilities.webp,shard*.png,riot.txt} public/
 
-Open public/index.html in a modern browser. CI rejects unrecognized tracked paths, executable files, symlinks, nested code, other language extensions and script markup in generated HTML. Keep workflow and policy changes under review. Select the Blood-only job as a required status check on main before merging.
+Open public/index.html to use native selects. For live search, run the verified Basecoat packaging step from the Pages workflow and serve public/ over HTTP. Type to filter, use Up or Down to move, Enter to commit, and Escape to cancel. CI rejects unrecognized tracked paths, executable files, symlinks, nested code, other language extensions and script markup in generated HTML. Keep workflow and policy changes under review. Select the Blood-only job as a required status check on main before merging.
 
 ## Coverage and limitations
 

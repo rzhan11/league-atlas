@@ -108,21 +108,11 @@ fn profile(d: Data, role: str, r: Vec<str>) -> str {
     out
 }
 
-fn picker(d: Data, slot: str, title: str, start: str) -> str {
-    let out = "<label>$title<select>"
-    for r in d.roster {
-        let sel = if r[0] == start { " selected" } else { "" }
-        out.push("<option value='$slot${r[0]}'$sel>${r[1]}</option>")
-    }
-    out.push("</select></label>")
-    out
-}
-
 fn pair(d: Data, role: str, home: str, away: str) -> str {
-    let out = "<section><div class=grid>"
-    out.push(picker(d,"a","Your pick",home))
-    out.push(picker(d,"b","Opponent",away))
-    out.push("</div><div class=rate>")
+    let out = "<section><div class='grid choices'>"
+    out.push(picker(d.roster,role,"a","Your pick",home))
+    out.push(picker(d.roster,role,"b","Opponent",away))
+    out.push("</div><div class=match><div class=rate>")
     for a in d.roster {
         let id = a[0].clone()
         out.push("<div class='hidden a$id'>")
@@ -164,7 +154,7 @@ fn pair(d: Data, role: str, home: str, away: str) -> str {
         for r in d.roster { out.push("<article class='hidden $slot${r[0]}'>${profile(d,role,r)}</article>") }
         out.push("</div>")
     }
-    out.push("</div></section>")
+    out.push("</div></div></section>")
     out
 }
 
@@ -173,8 +163,9 @@ fn page(d: Data, role: str, home: str, away: str, style: str) -> str {
     for r in d.roster {
         for slot in ["a","b"] {
             let key = "$slot${r[0]}"
-            out.push("section:has(option[value='$key']:checked) .measured.$key ~ small{display:none}")
-            out.push("section:has(option[value='$key']:checked) .$key{display:block}")
+            let selected = ".choices:has(.combobox[data-combobox-initialized]>input[type=hidden][value='$key'],.combobox:not([data-combobox-initialized])+select option[value='$key']:checked)+.match"
+            if slot == "b" { out.push("$selected .measured.$key ~ small{display:none}") }
+            out.push("$selected .$key{display:block}")
         }
     }
     out.push("</style><header><h1>League <b>Atlas</b></h1><a href='lab.html'>Early game lab ↗</a></header><nav>")

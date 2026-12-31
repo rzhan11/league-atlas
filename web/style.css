@@ -36,3 +36,20 @@ footer{margin:2rem 0;font-size:.85rem}
 .rate .fallback{order:1}
 @media(max-width:680px){body{font-size:14px}article{padding:.7rem}.grid{gap:.5rem}.metrics,.name{flex-wrap:wrap;gap:.35rem}.metrics{font-size:.85rem}h1{font-size:1.45rem}h2{font-size:1.2rem}nav{gap:3px}.item{font-size:.8rem;max-width:100%}.name img{width:34px;height:34px}select{font-size:1rem}}
 .art{display:inline-block;vertical-align:middle;width:48px;height:48px;background-image:url(abilities.webp);border-radius:9px;margin-right:10px}
+.pick{min-width:0}
+.combobox,.combobox[data-combobox-initialized]+select,.combobox [aria-hidden=true],.combobox [role=status]{display:none}
+.combobox[data-combobox-initialized]{display:block;position:relative;margin-top:.4rem}
+.combobox button,.combobox input[type=text]{width:100%;border-radius:.55rem;font:inherit;color:inherit;background:#172233;border:1px solid #374961;padding:.72rem .85rem}
+.combobox button{display:flex;align-items:center;gap:.4rem;justify-content:space-between;cursor:pointer;font-weight:650;text-align:left}
+.combobox button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.combobox button::after{content:"";width:.42rem;height:.42rem;flex:none;border:solid var(--gold);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.combobox button[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+.combobox button:hover,.combobox button[aria-expanded=true]{border-color:var(--gold)}
+.combobox :focus-visible{outline:2px solid var(--aqua);outline-offset:1px}
+.combobox [data-popover]{position:absolute;top:calc(100% + 5px);z-index:10;width:100%;min-width:min(17rem,92vw);padding:.6rem;background:#101c2c;border:1px solid #384961;border-radius:.8rem;box-shadow:0 12px 32px #0009}
+.pick:last-child [data-popover]{right:0}
+.combobox input[type=text]{font-size:1rem;background:#0b111d}
+.combobox [role=listbox]{margin-top:.55rem;max-height:min(16rem,36dvh);overflow-y:auto;overscroll-behavior:contain}
+.combobox [role=option]{padding:.5rem .7rem;border-radius:.4rem;cursor:pointer}
+.combobox [role=option][aria-selected=true]::after{content:"✓";float:right}
+.combobox [data-empty=true] [role=status]{display:block;text-align:center;padding:.8rem}

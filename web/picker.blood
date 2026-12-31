@@ -1,0 +1,53 @@
+namespace web
+
+fn keywords(id: str, name: str) -> str {
+    let compact = name.replace("&#39;","").replace(".","").replace(" ","")
+    let alias = match id {
+        "Khazix" => "kha kahzix",
+        "DrMundo" => "drmundo",
+        "MissFortune" => "mf",
+        "MonkeyKing" => "wu",
+        "JarvanIV" => "j4",
+        "TwistedFate" => "tf",
+        "AurelionSol" => "asol",
+        _ => ""
+    }
+    "$compact $id $alias"
+}
+
+// Keep the native control usable until the browser component has initialized.
+// Only a committed selection affects the matchup. Popover searches are transient.
+fn picker(roster: Vec<Vec<str>>, role: str, slot: str, title: str, start: str) -> str {
+    let key = "$role-$slot"
+    let options = ""
+    let fallback = ""
+    let current = ""
+    for row in roster {
+        let id = row[0].clone()
+        let name = row[1].clone()
+        let selected = id == start
+        if selected { current = name.clone() }
+        let mark = if selected { " aria-selected=true" } else { "" }
+        let sel = if selected { " selected" } else { "" }
+        options.push("<div role=option data-value='$slot$id' data-keywords='${keywords(id,name)}'$mark>$name</div>")
+        fallback.push("<option value='$slot$id'$sel>$name</option>")
+    }
+    assert !current.is_empty()
+    let out = "<div class=pick><label id='$key-title' for='$key-open'>$title</label>"
+    out.push("<div class=combobox data-auto-highlight=true><input type=hidden value='$slot$start'>")
+    out.push("<button id='$key-open' type=button aria-haspopup=listbox aria-expanded=false aria-controls='$key-list' aria-labelledby='$key-title $key-value'><span id='$key-value' data-value>$current</span></button>")
+    out.push("<div data-popover aria-hidden=true><input type=text role=combobox placeholder='Search champion…' autocomplete=off autocapitalize=off spellcheck=false aria-autocomplete=list aria-expanded=false aria-controls='$key-list' aria-labelledby='$key-title'>")
+    out.push("<div id='$key-list' role=listbox aria-labelledby='$key-title'>$options</div><small role=status>No champions found</small></div></div>")
+    out.push("<select aria-labelledby='$key-title'>$fallback</select></div>")
+    out
+}
+
+test "search aliases and fallback share the same selection" {
+    let rows: Vec<Vec<str>> = [["Khazix","Kha&#39;Zix"],["Garen","Garen"]]
+    let html = picker(rows,"jungle","b","Opponent","Khazix")
+    assert html.contains("data-keywords='KhaZix Khazix kha kahzix'")
+    assert html.contains("id='jungle-b-list'")
+    assert html.contains("value='bKhazix' selected")
+    assert html.contains("aria-selected=true>Kha&#39;Zix")
+    assert !html.contains("aria-selected=true>Garen")
+}

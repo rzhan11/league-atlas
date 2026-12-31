@@ -43,6 +43,22 @@ jobs:
           for page in index jungle mid adc support lab; do test -s "public/$page.html"; done
           if grep -Eiq '<[[:space:]]*(script|iframe|object|embed)|[[:space:]]on[a-z]+[[:space:]]*=|javascript:' public/*.html; then exit 1; fi
           printf '%s' "$GITHUB_SHA" > public/revision.txt
+      - name: Package verified Basecoat search dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://registry.npmjs.org/basecoat-css/-/basecoat-css-1.5.2.tgz -o basecoat.tgz
+          echo '11b4548b95443267f865ea9d448809698704b9412c4863f137ca769f1c5da4e2  basecoat.tgz' | sha256sum -c -
+          tar xzf basecoat.tgz package/dist/js/{basecoat,combobox}.min.js package/LICENSE.md
+          cat package/dist/js/{basecoat,combobox}.min.js > public/picker.min.js
+          cp package/LICENSE.md public/basecoat-license.txt
+          echo 'c6573a6d29919359dd780b6ced9100ec391204433d8eda6a1316fd07e5565dcc  public/picker.min.js' | sha256sum -c -
+          tag='<script defer src="picker.min.js" integrity="sha384-dh5oMNoeHtRZOg9ROwhS2zsjB5ZIsH6+3V02PxGl4KKdPnf3PmBPtRQB9QkEnnJ6"></script>'
+          for page in public/{index,adc,jungle,mid,support}.html; do
+            sed -i "s|</style>|</style>$tag|" "$page"
+            grep -Fq "$tag" "$page"
+            grep -Fq 'role=combobox' "$page"
+          done
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
         with:
