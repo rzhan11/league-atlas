@@ -1,0 +1,215 @@
+namespace web
+
+
+fn esc(s: str) -> str {
+    s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("'","&#39;").replace("\"","&quot;")
+}
+
+fn table(name: str, width: u64) -> Vec<Vec<str>> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let out = Vec.new<Vec<str>>()
+    for line in std.sys.Fs.read_text("../data/$name.tsv")?.lines() {
+        if !line.is_empty() {
+            let fields = esc(line).split("\t")
+            assert fields.len() == width
+            out.push(move fields)
+        }
+    }
+    out
+}
+
+struct Data {
+    roster: Vec<Vec<str>>, builds: Vec<Vec<str>>, rates: Vec<Vec<str>>, tips: Vec<Vec<str>>, plans: Vec<Vec<str>>, pairs: Vec<Vec<str>>,
+    icons: Map<str,str>, names: Map<str,str>
+}
+
+fn load() -> Data needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let icons = Map.new<str,str>()
+    for r in table("icons",2)? { icons.insert(r[0].clone(),r[1].clone()) }
+    let names = Map.new<str,str>()
+    let roster = table("roster",36)?
+    for r in roster { names.insert(r[0].clone(),r[1].clone()) }
+    Data { roster: move roster, icons: move icons, names: move names,
+        builds: table("builds",13)?, rates: table("rates",5)?, tips: table("tips",9)?,
+        plans: table("plans",13)?, pairs: table("pairs",3)? }
+}
+
+fn kit(r: Vec<str>) -> str {
+    let keys = ["Passive","Q","W","E","R"]
+    let index = std.num.parse_u64(r[35]) ?? 999
+    assert index < 173
+    let out = "<details><summary>Abilities &amp; cooldowns</summary>"
+    for i in 0..5 {
+        let j = 10 + i*5
+        out.push("<h3><span aria-hidden=true class=art style='background-position:-${(index%8*5+i)*48}px -${index/8*48}px'></span><b>${keys[i]}</b> · ${r[j]}</h3>")
+        for tag in r[j+2].split("|") {
+            if tag.len() > 1 { out.push("<em class='${tag[0..1]}'>${tag[1..tag.len()]}</em>") }
+        }
+        out.push("<p>${r[j+1].replace("%i:OnHit% ","")}</p>")
+        if i > 0 {
+            let timer = match (r[0],i) {
+                ("Gangplank",3) => "Recharge · 17 / 16 / 15 / 14 / 13 s",
+                ("Teemo",4) => "Recharge · 35 / 30 / 25 s",
+                ("Rumble",3) => "Recharge · 6 s",
+                ("Singed",1) => "Toggle · 1 s",
+                ("TahmKench",4) => "Cooldown · 120 / 100 / 80 s",
+                _ => "Data Dragon timer · ${r[j+3]} s"
+            }
+            out.push("<small>$timer</small>")
+            if !r[j+4].is_empty() { let value = r[j+4].replace("@morde","level bonus").replace("@hammer","stance bonus").replace("@slam","level-based damage").replace("@shen","level bonus").replace("@tahm","level bonus")
+                out.push("<p>$value</p>") }
+        }
+    }
+    out.push("</details>")
+    out
+}
+
+fn setup(d: Data, r: Vec<str>) -> str {
+    let titles = ["Runes","Stat shards","Summoner spells","Start","Boots","Core","Support upgrade"]
+    let out = "<div class=metrics><span>Win <b>${r[2]}%</b></span><span>Pick <b>${r[3]}%</b></span><span>Ban <b>${r[4]}%</b></span></div>"
+    if !r[5].is_empty() {
+        out.push("<div class=order>")
+        for i in 0..r[5].len() { out.push("<span>${i+1}<b>${r[5][i..i+1]}</b></span>") }
+        out.push("</div>")
+    }
+    for j in 6..13 {
+        if !r[j].is_empty() {
+            out.push("<h4>${titles[j-6]}</h4>")
+            for item in r[j].split("|") {
+                out.push("<span class=item>")
+                if d.icons.lookup(item.split(" ×")[0]) is .Some(src) {
+                    out.push("<img loading=lazy width=23 height=23 alt='' src='$src'>")
+                }
+                out.push("$item</span>")
+            }
+        }
+    }
+    out
+}
+
+fn profile(d: Data, role: str, r: Vec<str>) -> str {
+    let id = r[0].clone()
+    let out = "<div class=name><img loading=lazy alt='' width=52 height=52 src='https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/$id.png'><h2>${r[1]}</h2></div>"
+    out.push("<details><summary>Level 1 stats</summary><p>HP ${r[2]} · Regen ${r[3]} / 5s · AD ${r[4]} · AS ${r[5]} · Range ${r[6]} · Armor ${r[7]} · MR ${r[8]} · Speed ${r[9]}</p></details>")
+    out.push(kit(r))
+    let build = "<p>No build recorded for this role.</p>"
+    for b in d.builds {
+        if b[0] == role && b[1] == id { build = setup(d,b) }
+    }
+    out.push(build)
+    if role == "top" {
+        for p in d.plans {
+            if p[0] == id {
+                out.push("<details open><summary>Top guide · ${p[1]}</summary><p>${p[2]}</p>")
+                for j in 1..9 { out.push("<p><b>Level $j</b> ${p[j+2]}</p>") }
+                out.push("<h3>Mid game</h3>${p[11]}<h3>Late game</h3>${p[12]}</details>")
+            }
+        }
+    }
+    out
+}
+
+fn picker(d: Data, slot: str, title: str, start: str) -> str {
+    let out = "<label>$title<select>"
+    for r in d.roster {
+        let sel = if r[0] == start { " selected" } else { "" }
+        out.push("<option value='$slot${r[0]}'$sel>${r[1]}</option>")
+    }
+    out.push("</select></label>")
+    out
+}
+
+fn pair(d: Data, role: str, home: str, away: str) -> str {
+    let out = "<section><div class=grid>"
+    out.push(picker(d,"a","Your pick",home))
+    out.push(picker(d,"b","Opponent",away))
+    out.push("</div><div class=rate>")
+    for a in d.roster {
+        let id = a[0].clone()
+        out.push("<div class='hidden a$id'>")
+        let seen = Set.new<str>()
+        for r in d.rates {
+            if r[0] == role && r[1] == id {
+                let added = seen.insert(r[2].clone())
+                assert added
+                out.push("<div class='hidden measured b${r[2]}'><strong>${r[3]}%</strong> win · ${r[4]} games</div>")
+            }
+        }
+        out.push("<small>Matchup win rate — no sample</small>")
+        if role == "top" {
+            for p in d.pairs {
+                if p[0] == id { out.push("<div class='hidden b${p[1]}'><p>${p[2]}</p></div>") }
+            }
+        }
+        out.push("</div>")
+    }
+    out.push("</div>")
+    for e in d.roster {
+        let picks = Vec.new<Vec<str>>()
+        for r in d.rates {
+            if r[0] == role && r[2] == e[0] && (std.num.parse_u64(r[4]) ?? 0) >= 100 { picks.push(r.clone()) }
+        }
+        if !picks.is_empty() {
+            picks.sort_by { x,y => (std.num.parse_f64(y[3]) ?? 0.0).cmp(std.num.parse_f64(x[3]) ?? 0.0) }
+            out.push("<details class='hidden b${e[0]}'><summary>Counters vs ${e[1]} · 100+ games</summary>")
+            for p in picks {
+                let name = d.names.get(p[1]) ?? "Unknown"
+                out.push("<div class=row>$name <b>${p[3]}%</b><small>${p[4]} games</small></div>")
+            }
+            out.push("</details>")
+        }
+    }
+    out.push("<div class=grid>")
+    for slot in ["a","b"] {
+        out.push("<div>")
+        for r in d.roster { out.push("<article class='hidden $slot${r[0]}'>${profile(d,role,r)}</article>") }
+        out.push("</div>")
+    }
+    out.push("</div></section>")
+    out
+}
+
+fn page(d: Data, role: str, home: str, away: str, style: str) -> str {
+    let out = "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>League Atlas · $role</title><style>$style"
+    for r in d.roster {
+        for slot in ["a","b"] {
+            let key = "$slot${r[0]}"
+            out.push("section:has(option[value='$key']:checked) .measured.$key ~ small{display:none}")
+            out.push("section:has(option[value='$key']:checked) .$key{display:block}")
+        }
+    }
+    out.push("</style><header><h1>League <b>Atlas</b></h1><a href='lab.html'>Early game lab ↗</a></header><nav>")
+    for r in ["top","jungle","mid","adc","support"] {
+        let url = if r == "top" { "index" } else { r.clone() }
+        let active = if role == r { "active" } else { "" }
+        out.push("<a class='$active' href='$url.html'>$r</a>")
+    }
+    out.push("</nav><small>OP.GG · 16.24 · Global Emerald+ · Ranked solo/duo</small>")
+    for t in d.tips {
+        if t[0] == role {
+            out.push("<details><summary>First eight levels · $role</summary>")
+            for j in 1..9 { out.push("<p><b>Level $j</b> ${t[j]}</p>") }
+            out.push("</details>")
+        }
+    }
+    out.push(pair(d,role,home,away))
+    if role == "adc" || role == "support" {
+        out.push("<h2>Duo partners</h2><p>Separate role win rates. Exact 2v2 —</p>")
+        if role == "adc" { out.push(pair(d,"support","Lux","Morgana")) }
+        else { out.push(pair(d,"adc","Jhin","Kaisa")) }
+    }
+    out.push("<footer>Gold, CS and XP difference at 10 and 15 minutes — awaiting timeline samples.<p>League Atlas isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p></footer></html>")
+    out
+}
+
+pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let d = load()?
+    let style = std.sys.Fs.read_text("style.css")?
+    std.sys.Fs.make_dir_all("../public")?
+    for args in [["top","Garen","Darius","index"],["jungle","Warwick","LeeSin","jungle"],["mid","Ahri","Yasuo","mid"],["adc","Jhin","Kaisa","adc"],["support","Lux","Morgana","support"]] {
+        std.sys.write_text("../public/${args[3]}.html",page(d,args[0],args[1],args[2],style))?
+    }
+}
+
+test "escape external descriptions" {
+    assert esc("<b>&") == "&lt;b&gt;&amp;"
+}

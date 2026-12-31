@@ -1,0 +1,456 @@
+namespace pipeline
+
+@derive(std.Json)
+struct Point {
+    n: u64
+    gold: f64
+    cs: f64
+    xp: f64
+    ahead: f64
+    q25: f64
+    q50: f64
+    q75: f64
+    @std.Json(omit_empty) conditional: Map<str, Vec<f64>>
+    @std.Json(omit_empty) damage: Option<f64>
+    @std.Json(omit_empty) damageN: Option<u64>
+}
+
+@derive(std.Json)
+struct Matchup {
+    games: u64
+    wr: f64
+    points: Map<str, Point>
+    levels: Map<str, f64> = Map.new<str, f64>()
+    @std.Json(omit_empty) solo: Vec<f64> = []
+    @std.Json(omit_empty) joint: Vec<f64> = []
+    @std.Json(omit_empty) plates: Vec<f64> = []
+}
+
+@derive(std.Json)
+struct Report {
+    patch: str
+    platform: str
+    roles: Map<str, Map<str, Matchup>>
+}
+
+@derive(Copy)
+struct Bucket { games: u64 = 0, wins: u64 = 0 }
+struct Values {
+    gold: Vec<i64> = []
+    cs: i64 = 0
+    xp: i64 = 0
+    ahead: u64 = 0
+    damage: i64 = 0
+    damage_n: u64 = 0
+    conditional: Map<str, Bucket> = Map.new<str, Bucket>()
+}
+struct Summary {
+    games: u64 = 0
+    wins: u64 = 0
+    points: Map<u64, Values> = Map.new<u64, Values>()
+    levels: Map<str,Vec<i64>> = Map.new<str,Vec<i64>>()
+    solo: Bucket = Bucket {}
+    joint: Bucket = Bucket {}
+    plates: Bucket = Bucket {}
+}
+struct Archive {
+    patch: str
+    platform: str
+    seen: Set<str> = Set.new<str>()
+    groups: Map<str, Map<str, Summary>> = Map.new<str, Map<str, Summary>>()
+}
+@derive(Copy)
+struct Metrics {
+    gold: i64
+    cs: i64
+    xp: i64
+    damage: Option<i64>
+}
+struct Player { id: str, champ: str, team: u64, won: bool }
+
+fn ratio(n: u64, d: u64) -> f64 { 100.0 * n.to_f64() / d.to_f64() }
+
+fn quartile(v: Vec<i64>, q: u64) -> f64 {
+    let pos = (v.len() - 1) * q
+    let i = pos / 4
+    let rem = (pos % 4).to_f64() / 4.0
+    if rem == 0.0 { return v[i].to_f64() }
+    (1.0 - rem) * v[i].to_f64() + rem * v[i+1].to_f64()
+}
+
+fn publish(mut a: Archive, minimum: u64) -> Report {
+    let out = Report {patch: a.patch.clone(), platform: a.platform.clone(), roles: Map.new<str, Map<str, Matchup>>()}
+    for role in a.groups.keys_view() {
+        let .Some(groups) = a.groups.get_view(role) else { continue }
+        let table = Map.new<str, Matchup>()
+        for key in groups.keys_view() {
+            let .Some(g) = groups.get_view(key) else { continue }
+            if g.games < minimum { continue }
+            let m = Matchup { games: g.games, wr: ratio(g.wins, g.games), points: Map.new<str, Point>() }
+            for t in g.points.keys_view() {
+                let .Some(v) = g.points.get_view(t) else { continue }
+                let n = v.gold.len()
+                if n < minimum { continue }
+                let gs = v.gold.clone()
+                gs.sort()
+                let total: i64 = 0
+                for value in gs { total += value }
+                let cond = Map.new<str, Vec<f64>>()
+                for k in v.conditional.keys_view() {
+                    let .Some(b) = v.conditional.get_view(k) else { continue }
+                    if b.games >= minimum { cond.insert(k.clone(), [ratio(b.wins,b.games), b.games.to_f64()]) }
+                }
+                let measured = v.damage_n >= minimum
+                let p = Point {
+                    n, gold: total.to_f64()/n.to_f64(), cs: v.cs.to_f64()/n.to_f64(), xp: v.xp.to_f64()/n.to_f64(),
+                    ahead: ratio(v.ahead, n), q25: quartile(gs,1), q50: quartile(gs,2), q75: quartile(gs,3),
+                    conditional: cond,
+                    damage: if measured { .Some(v.damage.to_f64()/v.damage_n.to_f64()) } else { .None },
+                    damageN: if measured { .Some(v.damage_n) } else { .None }
+                }
+                m.points.insert("$t", p)
+            }
+            m.solo = summarize(g.solo,minimum,100.0)
+            m.joint = summarize(g.joint,minimum,100.0)
+            m.plates = summarize(g.plates,minimum,1.0)
+            for level in g.levels.keys_view() {
+                let .Some(xs) = g.levels.get_view(level) else { continue }
+                if xs.len() >= minimum {
+                    let values = xs.view_of().to_vec()
+                    values.sort()
+                    m.levels.insert(level.clone(),quartile(values,2))
+                }
+            }
+            if m.points.len() > 0 { table.insert(key.clone(), m) }
+        }
+        if table.len() > 0 { out.roles.insert(role.clone(), table) }
+    }
+    out
+}
+
+fn metrics(c: std.json.Cursor) -> Option<Metrics> fails {std.json.Bad} {
+    let .Some(gold) = c.opt_i64("totalGold")? else { return .None }
+    let .Some(cs) = c.opt_i64("minionsKilled")? else { return .None }
+    let .Some(xp) = c.opt_i64("xp")? else { return .None }
+    let j = c.i64_or("jungleMinionsKilled",0)?
+    for n in [gold,cs,xp,j] { if n < 0 || n > 10000000 { return .None } }
+    let damage: Option<i64> = .None
+    if c.opt_field("damageStats")? is .Some(d) {
+        if d.opt_i64("totalDamageDoneToChampions")? is .Some(v) {
+            if v >= 0 && v <= 10000000 { damage = .Some(v) }
+        }
+    }
+    .Some(Metrics {gold, cs: cs+j, xp, damage})
+}
+
+fn sample(mut s: Summary, t: u64, won: bool, a: Metrics, b: Metrics) {
+    let v = s.points.take_or(t, Values {})
+    let diff = a.gold - b.gold
+    v.gold.push(diff)
+    v.cs += a.cs - b.cs
+    v.xp += a.xp - b.xp
+    if diff > 0 { v.ahead += 1 }
+    if a.damage is .Some(x) {
+        if b.damage is .Some(y) {
+            v.damage += x-y
+            v.damage_n += 1
+        }
+    }
+    if t == 10 || t == 15 {
+        for floor in [500i64,1000] {
+            if diff >= floor || diff <= -floor {
+                let key = if diff > 0 { "lead$floor" } else { "behind$floor" }
+                let count = v.conditional.take_or(key, Bucket {})
+                count.games += 1
+                if won { count.wins += 1 }
+                v.conditional.insert(key,count)
+            }
+        }
+    }
+    s.points.insert(t,v)
+}
+
+fn valid_name(name: str) -> bool {
+    if name.is_empty() || name.len()>40 { return false }
+    for i in 0..name.len() {
+        let c = name.byte(i)
+        if (c<65 || c>90) && (c<97 || c>122) { return false }
+    }
+    true
+}
+
+// Discard an ambiguous position instead of guessing lane assignments.
+fn ingest(mut a: Archive, game: std.json.Cursor, timeline: std.json.Cursor) fails { std.json.Bad } {
+    let id = game.field("metadata")?.field("matchId")?.as_str()?
+    if !id.starts_with("${a.platform}_") || a.seen.contains(id) { return }
+    if id != timeline.field("metadata")?.field("matchId")?.as_str()? { return }
+    let info = game.field("info")?
+    let version = info.field("gameVersion")?.as_str()?
+    if version != a.patch && !version.starts_with("${a.patch}.") { return }
+    if info.u64_or("queueId",0)? != 420 || info.u64_or("gameDuration",0)? < 600 { return }
+    let positions = Map.new<str,Vec<Player>>()
+    let players = info.field("participants")?
+    let ids = Set.new<u64>()
+    loop {
+        let .Some(p) = players.next_elem()? else { break }
+        let slot = p.field("participantId")?.as_u64()?
+        if slot < 1 || slot > 10 || !ids.insert(slot) { return }
+        let team = p.field("teamId")?.as_u64()?
+        if team != 100 && team != 200 { return }
+        let champ = p.field("championName")?.as_str()?
+        let won = p.field("win")?.as_bool()?
+        if !valid_name(champ) { return }
+        positions.push_entry(p.str_or("teamPosition","")?,Player {id:"$slot",team,champ,won})
+    }
+    let frames = timeline.field("info")?.field("frames")?
+    let events = Vec.new<Vec<u8>>()
+    let selected = Map.new<u64,std.json.Cursor>()
+    let distances = Map.new<u64,i64>()
+    loop {
+        let .Some(frame) = frames.next_elem()? else { break }
+        if frame.opt_field("events")? is .Some(data) {
+            let batch = data
+            loop {
+                let .Some(e) = batch.next_elem()? else { break }
+                let timestamp = e.i64_or("timestamp",900001)?
+                if timestamp >= 0 && timestamp <= 900000 { events.push(e.raw()?.to_vec()) }
+            }
+        }
+        let ms = frame.field("timestamp")?.as_i64()?
+        if ms < 0 || ms > 2405000 { continue }
+        for t in [3u64,5,8,10,15,20,25,30,35,40] {
+            let dt = ms - t.to_i64()*60000
+            let offset = if dt < 0 { -dt } else { dt }
+            if offset < (distances.lookup(t) ?? 5001) {
+                if frame.opt_field("participantFrames")? is .Some(found) {
+                    selected.insert(t,found)
+                    distances.insert(t,offset)
+                }
+            }
+        }
+    }
+    if selected.len() == 0 { return }
+    let _ = a.seen.insert(id)
+    for (role, label) in [("top","TOP"),("jungle","JUNGLE"),("mid","MIDDLE"),("bot","BOTTOM"),("support","UTILITY")] {
+        let .Some(pair) = positions.get_view(label) else { continue }
+        if pair.len()!=2 || pair[0].team == pair[1].team || pair[0].champ == pair[1].champ || pair[0].won == pair[1].won { continue }
+        let groups = a.groups.take_or(role, Map.new<str,Summary>())
+        for side in 0..2 {
+            let first = pair[side]
+            let second = pair[1-side]
+            let key = "${first.champ}-${second.champ}"
+            let s = groups.take_or(key, Summary {})
+            s.games += 1
+            if first.won { s.wins += 1 }
+            let played_15 = false
+            for t in selected.keys_view() {
+                let .Some(frame) = selected.get_view(t) else { continue }
+                let .Some(x) = frame.opt_field(first.id)? else { continue }
+                let .Some(y) = frame.opt_field(second.id)? else { continue }
+                let .Some(left) = metrics(x)? else { continue }
+                let .Some(right) = metrics(y)? else { continue }
+                if t == 15 { played_15 = true }
+                sample(mut s,t,first.won,left,right)
+            }
+            let partner = if role == "jungle" { "TOP" } else { "JUNGLE" }
+            event_counts(mut s,events,first,second,teammate(positions,partner,first.team),played_15)?
+            groups.insert(key,s)
+        }
+        a.groups.insert(role.clone(),groups)
+    }
+}
+
+@derive(Copy,Show)
+struct InvalidUsage {}
+
+priv fn digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for i in 0..s.len() { if s.byte(i)<48 || s.byte(i)>57 { return false } }
+    true
+}
+
+priv fn valid_args(args: Vec<str>) -> bool {
+    if args.len()<4 || args.len()%2 != 0 { return false }
+    let patch = args[1].split(".")
+    if patch.len()!=2 || !digits(patch[0]) || !digits(patch[1]) { return false }
+    for server in ["NA1","LA1","LA2","BR1","EUW1","EUN1","TR1","RU","ME1","KR","JP1","OC1","SG2","TW2","VN2"] {
+        if server==args[0] { return true }
+    }
+    false
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.IoError, std.json.Bad, std.Malformed, InvalidUsage } {
+    let args = std.os.args()
+    if !valid_args(args) {
+        std.sys.Stdio.eprintln("Usage: pipeline PLATFORM PATCH MATCH.json TIMELINE.json [MATCH.json TIMELINE.json …]")
+        fail InvalidUsage {}
+    }
+    let archive = Archive {platform:args[0].clone(), patch:args[1].clone()}
+    for i in 1..(args.len()/2) {
+        let game = std.sys.Fs.read_text(args[i*2])?
+        let timeline = std.sys.Fs.read_text(args[i*2+1])?
+        ingest(mut archive, std.json.Cursor.new(game), std.json.Cursor.new(timeline))?
+    }
+    std.sys.Stdio.write_out(std.json.encode(publish(mut archive,100)))?
+}
+
+priv fn game_fixture() -> str {
+    r#"{"metadata":{"matchId":"NA1_123"},"info":{"gameVersion":"16.24.1","queueId":420,"gameDuration":1000,"participants":[{"championName":"Lux","participantId":5,"teamId":100,"teamPosition":"UTILITY","win":true},{"championName":"Morgana","participantId":10,"teamId":200,"teamPosition":"UTILITY","win":false}]}}"#
+}
+
+priv fn timeline_fixture() -> str {
+    r#"{"metadata":{"matchId":"NA1_123"},"info":{"frames":[{"timestamp":900006,"participantFrames":{"5":{"totalGold":2500,"minionsKilled":20,"xp":90},"10":{"totalGold":2600,"minionsKilled":23,"xp":95}}},{"timestamp":605000,"participantFrames":{}},{"timestamp":599000,"participantFrames":{"5":{"totalGold":2000,"minionsKilled":17,"jungleMinionsKilled":2,"xp":80,"damageStats":{"totalDamageDoneToChampions":560}},"10":{"totalGold":1500,"minionsKilled":18,"xp":75,"damageStats":{"totalDamageDoneToChampions":615}}}},{"timestamp":305001,"participantFrames":{"5":{"totalGold":2500,"minionsKilled":20,"xp":90},"10":{"totalGold":2600,"minionsKilled":23,"xp":95}}}]}}"#
+}
+
+test "same-role report, nearest frame, duplicate suppression, mirrored gold and wins" {
+    let db = Archive {platform:"NA1",patch:"16.24"}
+    for _ in 0..2 {
+        ingest(mut db, std.json.Cursor.new(game_fixture()),std.json.Cursor.new(timeline_fixture()))?
+    }
+    assert db.seen.len() == 1
+    assert publish(mut db,100).roles.len() == 0
+    let encoded = std.json.encode(publish(mut db,1))
+    let table = std.json.Cursor.new(encoded).field("roles")?.field("support")?
+    let f = table.field("Lux-Morgana")?
+    let r = table.field("Morgana-Lux")?
+    assert f.field("games")?.as_u64()? == 1
+    assert f.field("wr")?.as_f64()? == 100.0
+    assert r.field("wr")?.as_f64()? == 0.0
+    let p = f.field("points")?.field("10")?
+    assert p.field("gold")?.as_f64()? == 500.0
+    assert p.field("cs")?.as_f64()? == 1.0
+    assert p.field("xp")?.as_f64()? == 5.0
+    assert p.field("damage")?.as_f64()? == -55.0
+    assert p.field("conditional")?.field("lead500")?.index(0)?.as_f64()? == 100.0
+    assert r.field("points")?.field("10")?.field("gold")?.as_f64()? == -500.0
+    assert r.field("points")?.field("15")?.field("gold")?.as_f64()? == 100.0
+    assert f.field("points")?.opt_field("5")?.is_none()
+    assert !encoded.contains("NA1_")
+}
+
+test "exclude wrong game, platform, version, queue, remake and ambiguous role" {
+    let db = Archive {platform:"NA1",patch:"16.24"}
+    let g = game_fixture()
+    let t = timeline_fixture()
+    for item in [g.replace("16.24","16.240"),g.replace("420","430"),g.replace("1000","300"),g.replace("123","124")] {
+        ingest(mut db,std.json.Cursor.new(item),std.json.Cursor.new(t))?
+    }
+    ingest(mut db,std.json.Cursor.new(g.replace("NA1","KR")),std.json.Cursor.new(t.replace("NA1","KR")))?
+    assert db.seen.len() == 0
+    ingest(mut db,std.json.Cursor.new(g.replace("200","100")),std.json.Cursor.new(t))?
+    assert db.groups.len() == 0
+}
+
+test "linear quartiles" {
+    let xs: Vec<i64> = [-150,50,250,450]
+    assert quartile(xs,1) == 0.0
+    assert quartile(xs,2) == 150.0
+    assert quartile(xs,3) == 300.0
+}
+
+fn summarize(b: Bucket, minimum: u64, multiplier: f64) -> Vec<f64> {
+    if b.games < minimum { return [] }
+    [b.wins.to_f64()*multiplier/b.games.to_f64(), b.games.to_f64()]
+}
+
+fn teammate(positions: Map<str,Vec<Player>>, role: str, team: u64) -> str {
+    let .Some(list) = positions.get_view(role) else { return "" }
+    let id = ""
+    for x in list {
+        if x.team == team {
+            if !id.is_empty() { return "" }
+            id = x.id.clone()
+        }
+    }
+    id
+}
+
+// Count explicit killer credits only. Eventless plate games lack attribution.
+fn event_counts(mut s: Summary, events: Vec<Vec<u8>>, p: Player, enemy: Player, partner: str, full: bool) fails {std.json.Bad} {
+    let solo = false
+    let joint = false
+    let plates = 0u64
+    let plate_seen = false
+    let seen = Set.new<u64>()
+    for raw in events {
+        let e = std.json.Cursor.new(raw)
+        let kind = e.str_or("type","")?
+        if kind == "LEVEL_UP" {
+            let pid = e.u64_or("participantId",0)?
+            let level = e.u64_or("level",0)?
+            if "$pid" == p.id && level >= 2 && level <= 8 && seen.insert(level) {
+                let ms = e.field("timestamp")?.as_i64()?
+                s.levels.push_entry("$level",(ms + 500)/1000)
+            }
+        }
+        if !full { continue }
+        let killer = e.u64_or("killerId",0)?
+        if kind == "TURRET_PLATE_DESTROYED" && killer>0 && killer<=10 {
+            plate_seen = true
+            if "$killer" == p.id { plates += 1 }
+        }
+        if kind == "CHAMPION_KILL" {
+            let victim = e.u64_or("victimId",0)?
+            if "$victim" != enemy.id { continue }
+            let credited = Set.new<str>()
+            if e.opt_field("assistingParticipantIds")? is .Some(data) {
+                let ids = data
+                loop {
+                    let .Some(item) = ids.next_elem()? else { break }
+                    let n = item.as_u64()?
+                    let _ = credited.insert("$n")
+                }
+            }
+            if credited.len()==0 && "$killer" == p.id { solo = true }
+            let _ = credited.insert("$killer")
+            if credited.contains(partner) && credited.contains(p.id) { joint = true }
+        }
+    }
+    if !full { return }
+    s.solo.games += 1
+    if solo { s.solo.wins += 1 }
+    if !partner.is_empty() {
+        s.joint.games += 1
+        if joint { s.joint.wins += 1 }
+    }
+    if plate_seen {
+        s.plates.games += 1
+        s.plates.wins += plates
+    }
+}
+
+test "joint credit, solo kill, plate attribution and level timing" {
+    let db = Archive {platform:"NA1",patch:"16.24"}
+    let game = game_fixture().replace(r#""participants":["#,r#""participants":[{"teamId":100,"participantId":2,"championName":"Vi","teamPosition":"JUNGLE","win":true},"#)
+    let t = timeline_fixture().replace(r#""frames":["#,r#""frames":[{"timestamp":921000,"events":[{"timestamp":100050,"type":"LEVEL_UP","level":2,"participantId":5},{"timestamp":200000,"type":"CHAMPION_KILL","killerId":5,"victimId":10},{"timestamp":210000,"type":"CHAMPION_KILL","killerId":2,"victimId":10,"assistingParticipantIds":[5]},{"timestamp":300000,"type":"TURRET_PLATE_DESTROYED","killerId":5},{"timestamp":900001,"type":"TURRET_PLATE_DESTROYED","killerId":5}]},"#)
+    ingest(mut db,std.json.Cursor.new(game),std.json.Cursor.new(t))?
+    let encoded = std.json.encode(publish(mut db,1))
+    let f = std.json.Cursor.new(encoded).field("roles")?.field("support")?.field("Lux-Morgana")?
+    assert f.field("solo")?.index(0)?.as_f64()? == 100.0
+    assert f.field("joint")?.index(0)?.as_f64()? == 100.0
+    assert f.field("plates")?.index(0)?.as_f64()? == 1.0
+    assert f.field("levels")?.field("2")?.as_f64()? == 100.0
+}
+
+test "publication threshold enforced separately per bucket" {
+    let db = Archive {platform:"NA1",patch:"16.24"}
+    for i in 0..100 {
+        let game = game_fixture().replace("NA1_123","NA1_$i")
+        let timeline = timeline_fixture().replace("NA1_123","NA1_$i")
+        if i == 99 { timeline = timeline.replace("2000","1999") }
+        ingest(mut db,std.json.Cursor.new(game),std.json.Cursor.new(timeline))?
+        if i == 98 { assert publish(mut db,100).roles.len() == 0 }
+    }
+    let encoded = std.json.encode(publish(mut db,100))
+    let p = std.json.Cursor.new(encoded).field("roles")?.field("support")?.field("Lux-Morgana")?.field("points")?.field("10")?
+    assert p.field("n")?.as_u64()? == 100
+    assert p.field("gold")?.as_f64()? == 499.99
+    assert p.opt_field("conditional")?.is_none()
+}
+
+test "validate platform and patch arguments" {
+    assert valid_args(["NA1","16.24","m","t"])
+    assert !valid_args(["NA1","16.24","m"])
+    assert !valid_args(["NA1","16.","m","t"])
+    assert !valid_args(["xxx","16.24","m","t"])
+}

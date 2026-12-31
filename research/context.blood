@@ -1,0 +1,167 @@
+namespace research
+
+@derive(std.Json)
+struct Lineup { top:str, opponent:str, ally:str, enemy:str, side:f64 }
+@derive(std.Json)
+struct Sample { time:u64, draft:Lineup, gold:f64, cs:f64, xp:f64 }
+@derive(std.Json)
+struct Context { rows:Vec<Sample>, query:Lineup }
+@derive(Copy,std.Json)
+struct Comparison { topMae:f64, contextMae:f64, prediction:f64, useJungle:bool }
+@derive(std.Json)
+struct Forecast { status:str, games:u64, held:u64, gold:Comparison, cs:Comparison, xp:Comparison }
+
+@derive(Copy)
+struct Term { k:u64, value:f64 }
+
+fn add(mut index:Map<str,u64>, mut terms:Vec<Term>, move name:str, value:f64) {
+    if !index.contains(name) {
+        let i=index.len()
+        index.insert(name.clone(),i)
+    }
+    let .Some(k)=index.lookup(name) else { return }
+    terms.push(Term { k,value })
+}
+
+fn reverse(d:Lineup) -> Lineup {
+    Lineup { top:d.opponent.clone(), opponent:d.top.clone(), ally:d.enemy.clone(), enemy:d.ally.clone(), side:-d.side }
+}
+
+fn features(mut index:Map<str,u64>, d:Lineup, detailed:bool) -> Vec<Term> {
+    let terms=Vec.new<Term>()
+    add(mut index,mut terms,"blue",d.side)
+    let flipped=reverse(d)
+    for rev in [false,true] {
+        let x=if rev { flipped } else { d }
+        let s:f64=if rev { -1.0 } else { 1.0 }
+        add(mut index,mut terms,"top:${x.top}",s)
+        add(mut index,mut terms,"pair:${x.top}:${x.opponent}",0.55*s)
+        if detailed {
+            add(mut index,mut terms,"jungle:${x.ally}",s)
+            add(mut index,mut terms,"ally:${x.top}:${x.ally}",0.45*s)
+            add(mut index,mut terms,"enemy:${x.top}:${x.enemy}",0.45*s)
+            add(mut index,mut terms,"duel:${x.ally}:${x.enemy}",0.3*s)
+            add(mut index,mut terms,"four:${x.top}:${x.opponent}:${x.ally}:${x.enemy}",0.18*s)
+        }
+    }
+    terms
+}
+
+fn dot(row:Vec<Term>,w:Vec<f64>) -> f64 {
+    let v:f64=0.0
+    for t in row { v+=w[t.k]*t.value }
+    v
+}
+
+fn norm(x:Vec<f64>) -> f64 {
+    let n:f64=0.0
+    for v in x { n+=v*v }
+    n
+}
+
+// Conjugate gradient on (X'X + 36 I) w = X'y. Keep X sparse.
+fn ridge(x:Vec<Vec<Term>>, y:Vec<f64>, train:u64, size:u64) -> Vec<f64> {
+    let w=Vec.filled<f64>(size,0.0)
+    let r=w.clone()
+    for i in 0..train {
+        for t in x[i] { r[t.k]+=t.value*y[i] }
+    }
+    let p=r.clone()
+    let rr=norm(r)
+    let target=rr*1e-14
+    for iteration in 0..250 {
+        if rr<=target { break }
+        let a=Vec.filled<f64>(size,0.0)
+        for j in 0..size { a[j]=36.0*p[j] }
+        for i in 0..train {
+            let z=dot(x[i],p)
+            for t in x[i] { a[t.k]+=t.value*z }
+        }
+        let denom:f64=0.0
+        for j in 0..size { denom+=a[j]*p[j] }
+        let alpha=rr/denom
+        for j in 0..size {
+            w[j]+=alpha*p[j]
+            r[j]-=alpha*a[j]
+        }
+        let next=norm(r)
+        for j in 0..size { p[j]=r[j]+(next/rr)*p[j] }
+        rr=next
+    }
+    w
+}
+
+fn compare(data:Context, train:u64, y:Vec<f64>) -> Comparison {
+    let base:f64=0.0
+    let prediction:f64=0.0
+    let full:f64=0.0
+    for detailed in [false,true] {
+        let index=Map.new<str,u64>()
+        let x=Vec.new<Vec<Term>>()
+        for row in data.rows { x.push(features(mut index,row.draft,detailed)) }
+        let q=features(mut index,data.query,detailed)
+        let w=ridge(x,y,train,index.len())
+        let total:f64=0.0
+        for i in train..x.len() { total+=std.f64.abs(dot(x[i],w)-y[i]) }
+        let mae=total/(x.len()-train).to_f64()
+        if detailed { full=mae } else { base=mae }
+        if !detailed || full<base { prediction=dot(q,ridge(x,y,x.len(),index.len())) }
+    }
+    Comparison { topMae:base,contextMae:full,prediction,useJungle:full<base }
+}
+
+fn forecast(data:Context) -> Forecast fails { Invalid } {
+    let n=data.rows.len()
+    if n<1000 { fail .Coverage }
+    let cut=data.rows[n*4/5].time
+    let train:u64=0
+    let pair:u64=0
+    let own:u64=0
+    let opp:u64=0
+    let last:u64=0
+    let gold=Vec.new<f64>()
+    let cs=Vec.new<f64>()
+    let xp=Vec.new<f64>()
+    for row in data.rows {
+        if row.time<last { fail .Chronology }
+        last=row.time
+        if row.time<cut { train+=1 }
+        for d in [row.draft.clone(),reverse(row.draft)] {
+            if d.top==data.query.top && d.opponent==data.query.opponent { pair+=1 }
+            if d.top==data.query.top && d.ally==data.query.ally { own+=1 }
+            if d.top==data.query.opponent && d.ally==data.query.enemy { opp+=1 }
+        }
+        gold.push(row.gold)
+        cs.push(row.cs)
+        xp.push(row.xp)
+    }
+    if train==0 || pair<30 || own<30 || opp<30 { fail .Coverage }
+    Forecast { status:"exploratory",games:n,held:n-train,gold:compare(data,train,gold),cs:compare(data,train,cs),xp:compare(data,train,xp) }
+}
+
+test "jungle features reverse sign" {
+    let index=Map.new<str,u64>()
+    let d=Lineup { top:"Garen",opponent:"Darius",ally:"Vi",enemy:"LeeSin",side:1.0 }
+    let a=features(mut index,d,true)
+    let b=features(mut index,reverse(d),true)
+    let w=ridge([a.clone(),b.clone()],[250.0,-250.0],2,index.len())
+    assert dot(a,w)>0.0
+    assert std.f64.abs(dot(a,w)+dot(b,w))<0.00001
+}
+
+test "chronological validation selects a predictive jungle interaction" {
+    let query=Lineup { top:"Garen",opponent:"Darius",ally:"Vi",enemy:"LeeSin",side:0.0 }
+    let rows=Vec.new<Sample>()
+    for i in 0..1000 {
+        let ally=if i%2==0 { "Vi" } else { "Evelynn" }
+        let gold:f64=if i%2==0 { 250.0 } else { -200.0 }
+        let side:f64=if i%4<2 { 1.0 } else { -1.0 }
+        rows.push(Sample { time:i,draft:Lineup { top:"Garen",opponent:"Darius",ally,enemy:"LeeSin",side },
+            gold,cs:gold/100.0,xp:gold/2.0 })
+    }
+    let result=try forecast(Context { rows,query })
+    let .Ok(report)=result else { assert false; return }
+    assert report.held==200
+    assert report.gold.useJungle && report.cs.useJungle && report.xp.useJungle
+    assert report.gold.prediction>200.0
+}

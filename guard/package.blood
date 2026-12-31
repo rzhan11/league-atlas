@@ -1,0 +1,4 @@
+Package {
+    name: "guard"
+    entry: "guard.main"
+}

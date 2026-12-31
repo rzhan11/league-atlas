@@ -1,0 +1,63 @@
+namespace research
+
+@derive(Copy,std.Json)
+struct Cell { observed:f64,games:u64,expected:f64,estimate:f64,special:f64,base:f64 }
+@derive(Copy,std.Json)
+struct ErrorRate { maePP:f64 }
+@derive(Copy,std.Json)
+struct Metrics { pairs:u64,games:u64,rank:u64,penalty:f64,heldOut:u64,baseline:ErrorRate,latent:ErrorRate }
+@derive(std.Json)
+struct Profile { neutral:f64,spread:f64,opponents:u64,similar:Vec<str>,factors:Vec<f64> }
+@derive(std.Json)
+struct Export { patch:str,cv:Metrics,profiles:Map<str,Profile>,cells:Map<str,Cell>,duos:Map<str,Map<str,Vec<f64>>> }
+@derive(std.Json)
+struct Query {
+    patch:str
+    champion:str
+    opponent:str
+    cv:Metrics
+    matchup:Cell
+    profile:Profile
+    traits:Map<str,f64>
+    jungleAcrossAllOpponents:Map<str,Vec<f64>>
+}
+
+fn interaction(m:Model,i:u64,j:u64) -> f64 {
+    let stride=2*m.rank+1
+    m.score(i,j)-m.w[stride*i]+m.w[stride*j]
+}
+
+fn profile(m:Model,edges:Vec<Edge>,names:Vec<str>,x:u64) -> Profile {
+    let sum:f64=0.0
+    let squared:f64=0.0
+    let n:u64=0
+    for e in edges {
+        if e.a!=x && e.b!=x { continue }
+        let p=if e.a==x { e.p } else { 1.0-e.p }
+        sum+=p
+        squared+=p*p
+        n+=1
+    }
+    let mean=sum/n.to_f64()
+    let similar=Vec.new<str>()
+    if m.rank>0 {
+        for k in 0..3 {
+            let best:f64=1e20
+            let nearest:u64=0
+            for y in 0..names.len() {
+                if x==y || similar.contains(names[y]) { continue }
+                let distance:f64=0.0
+                for j in 0..names.len() {
+                    let d=interaction(m,x,j)-interaction(m,y,j)
+                    distance+=d*d
+                }
+                if distance<best { best=distance; nearest=y }
+            }
+            similar.push(names[nearest].clone())
+        }
+    }
+    let offset=x*(2*m.rank+1)
+    let variance=squared/n.to_f64()-mean*mean
+    Profile { neutral:pct(sigmoid(m.w[offset])), spread:pct(std.f64.sqrt(if variance>0.0 {variance} else {0.0})),
+        opponents:n,similar,factors:m.w.slice(offset+1,offset+1+m.rank*2) }
+}

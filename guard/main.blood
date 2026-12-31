@@ -1,0 +1,60 @@
+namespace guard
+
+// Default deny. Only the build matrix's six flat packages can own code.
+fn allowed(path: str) -> bool {
+    let parts = path.split("/")
+    if parts.len() == 2 && ["guard","lab","web","pipeline","research","viewer"].to_vec().contains(parts[0]) {
+        let name = parts[1].split(".")
+        if name.len() == 2 && name[1] == "blood" && !name[0].is_empty() {
+            for c in name[0].chars() {
+                if !(c >= 97 && c <= 122 || c == 95 || c >= 48 && c <= 57) { return false }
+            }
+            return true
+        }
+    }
+    if parts.len() == 3 && parts[0] == "site" && parts[1] == "dist" {
+        let img = parts[2].split(".")
+        if img.len() == 2 && !img[0].is_empty() && (img[1] == "jpg" || img[1] == "png") { return true }
+    }
+    ["ROADMAP.md","site/early.json",".github/workflows/data.yml","README.md",".gitignore",".github/workflows/pages.yml","web/style.css",
+     "research/README.md","pipeline/README.md","model/research/snapshot.json",
+     "site/dist/abilities.webp","site/dist/riot.txt","site/dist/.nojekyll","data/tips.tsv","data/plans.tsv","data/pairs.tsv",
+     "data/roster.tsv","data/rates.tsv","data/icons.tsv","data/builds.tsv"].to_vec().contains(path)
+}
+
+fn valid(entry: str) -> bool {
+    let fields = entry.split("\t")
+    fields.len() == 2 && fields[0].starts_with("100644 ") && fields[0].ends_with(" 0") && allowed(fields[1])
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let input = std.sys.Stdio.read_all_bytes(16777216)?.to_str()?
+        let ok = !input.is_empty() && input.ends_with("\0")
+        for entry in input.split("\0") {
+            if !entry.is_empty() && !valid(entry) {
+                std.sys.Stdio.eprintln("Blood-only policy rejected $entry")
+                ok = false
+            }
+        }
+        assert ok
+    }
+}
+
+test "source must belong to a checked package" {
+    assert valid("100644 sha 0\tweb/main.blood")
+    assert !allowed("unbuilt/main.blood")
+    assert !allowed("web/other/foo.blood")
+    assert !allowed("web/payload.js.blood")
+    assert !allowed("web/.blood")
+}
+test "reject other languages, hidden code, unknown paths and extra workflows" {
+    for path in ["site/dist/app.js","pipeline/main.py","web/a.JS","web/a.sh","test.cjs","bin/go","index.html",".github/workflows/other.yml","site/dist/app.js.png","data/other.tsv","web/main.blood\n"] {
+        assert !allowed(path)
+    }
+}
+test "reject executable files, symlinks and gitlinks" {
+    assert !valid("100755 sha 0\tweb/main.blood")
+    assert !valid("120000 sha 0\tREADME.md")
+    assert !valid("160000 sha 0\tweb/package.blood")
+}

@@ -1,0 +1,81 @@
+namespace lab
+
+// Reference values. Summoner's Rift patch 26.1 minion changes and League Wiki
+// monster tables, linked in the generated lab. Level-one camps, no quest bonus.
+const LARGE_XP: i64 = 80
+const FIRST_LARGE_XP: i64 = 150
+const CAMP_CS: i64 = 4
+const MELEE_GOLD: i64 = 20
+const CASTER_GOLD: i64 = 14
+const MELEE_XP: i64 = 62
+const CASTER_XP: i64 = 31
+const DUO_PERCENT: i64 = 65
+const LEVEL_TWO: i64 = 280
+const LEVEL_THREE: i64 = 660
+const LEVEL_FOUR: i64 = 1140
+const LEVEL_FIVE: i64 = 1720
+const LEVEL_SIX: i64 = 2400
+
+struct Camp { name: str, gold: i64, base_xp: i64 }
+
+fn upper_camp(remaining: i64) -> Camp {
+    match remaining {
+        3 => Camp { name: "Wolves", gold: 55 + 2*15, base_xp: 50 + 2*15 },
+        2 => Camp { name: "Blue Sentinel", gold: 90, base_xp: 95 },
+        _ => Camp { name: "Gromp", gold: 80, base_xp: 120 }
+    }
+}
+
+// Red, Ancient Krug + Krug + six minis, then Crimson Raptor + five small.
+fn opening_xp() -> i64 {
+    let red: i64 = 95
+    let krugs: i64 = 15 + 10 + 6*16
+    let raptors: i64 = 20 + 5*10
+    red + krugs + raptors + 3*LARGE_XP + FIRST_LARGE_XP
+}
+
+// Scenario assumptions. These are teaching weights, not game data.
+const TURN: i64 = 15
+const SHOP_STEP: i64 = 300
+const CAMP_COST: i64 = 4
+const PASSIVE: i64 = 30
+const SUPPORT_INCOME: i64 = 44
+const GANK_XP: i64 = 31
+const RETREAT_XP: i64 = 61
+const KILL_XP: i64 = 120
+const KILL_GOLD: i64 = 300
+const WARD_SECONDS: i64 = 90
+const TRADE_HIT: i64 = 17
+const GANK_HIT: i64 = 45
+const SPOTTED_PERCENT: i64 = 32
+const WAVE_HIT: i64 = 5
+const TOWER_COUNTER: i64 = 40
+const COUNTER: i64 = 12
+const RIVER_WARDED: i64 = 14
+const RIVER_BACK: i64 = 10
+const RIVER_EXPOSED: i64 = 48
+const TOWER_SHELTER: i64 = 7
+const REGEN: i64 = 2
+const BACK_REGEN: i64 = 6
+
+priv fn lane_xp(melee: bool, shared: bool) -> i64 {
+    let group = 3 * if melee { MELEE_XP } else { CASTER_XP }
+    if shared { (group * DUO_PERCENT + 50) / 100 } else { group }
+}
+
+fn rules() -> str {
+    let out = "<aside><details open><summary>How the lab scores a turn</summary><p>Practice model · Four ${TURN}s turns. Compare choices, not exact game outcomes. Starting stats and wave positions are presets. Support tracks carry HP and support XP. Resets move the duo together.</p>"
+    out.push("<p>Each turn resolves three melee or three caster deaths, alternating. Each melee gives ${MELEE_GOLD}g and ${MELEE_XP} XP, each caster ${CASTER_GOLD}g and ${CASTER_XP} XP. Last hits earn gold. Nearby duo members each get ${DUO_PERCENT}% XP, rounded per turn. No cannons. A solo wave gives 279 XP, one short of level 2.</p>")
+    out.push("<p>Jungle begins after Red, Krugs and Raptors. Each first-clear camp earns $CAMP_CS CS and includes $LARGE_XP extra XP for a large monster. Only the opening clear gets the $FIRST_LARGE_XP first-monster bonus. No treat gold, scaling, comeback or quest rewards.</p>")
+    for i in [3i64, 2i64, 1i64] {
+        let camp = upper_camp(i)
+        out.push("<div>${camp.name} · ${camp.gold}g · ${camp.base_xp + LARGE_XP} XP</div>")
+    }
+    out.push("<p>Teaching estimates · ${PASSIVE}g per turn after 1:30 (${SUPPORT_INCOME}g support), ${SHOP_STEP}g purchase steps, $CAMP_COST% HP per camp, $GANK_XP XP during a gank, $RETREAT_XP XP when backing off, ${KILL_GOLD}g and $KILL_XP XP per kill. Damage, healing, wards, movement and enemy decisions are scripted.</p>")
+    out.push("<a href='https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/'>Riot 26.1 minions</a> · Wiki references")
+    for topic in ["Experience_(champion)", "Caster_minion", "Gustwalker_Hatchling", "Red_Brambleback", "Krug", "Raptor_camp", "Murk_Wolf", "Blue_Sentinel", "Gromp"] {
+        out.push(" · <a href='https://wiki.leagueoflegends.com/en-us/$topic'>$topic</a>")
+    }
+    out.push("</details></aside>")
+    out
+}

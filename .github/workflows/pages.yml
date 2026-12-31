@@ -1,59 +1,56 @@
-name: Publish League Atlas
-
+name: League Atlas
 on:
+  pull_request:
   push:
-    branches: [main]
+    branches: [main, blood-port]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-slim
-    timeout-minutes: 10
+    name: Blood-only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - name: Test guides, simulator and data pipeline
-        env:
-          OPENBLAS_NUM_THREADS: "1"
+      - name: Install pinned compiler
         run: |
-          node site/test_frontend.cjs
-          node site/test_sim.cjs
-          python -m pip install -r model/requirements.txt
-          python site/test_live.py
-          python site/test_collector.py
-          python site/test_lanes.py
-          python model/test_context.py
-          python model/test_model.py
-      - name: Package the committed static site
+          mkdir "$RUNNER_TEMP/compiler"
+          cd "$RUNNER_TEMP/compiler"
+          curl -fsSL --retry 3 https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz -o blood.tar.gz
+          echo '6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b  blood.tar.gz' | sha256sum -c -
+          tar xzf blood.tar.gz
+          echo "$PWD" >> "$GITHUB_PATH"
+          clang --version
+      - name: Reject foreign source and typecheck every package
+        shell: bash
         run: |
-          mkdir _site
-          git archive HEAD:site/dist | tar -x -C _site
-          test -s _site/index.html
-          test -s _site/riot.txt
-          printf '%s' "$GITHUB_SHA" > _site/revision.txt
+          set -euo pipefail
+          git ls-files -s -z | (cd guard && blood run)
+          for package in guard web pipeline research lab viewer; do
+            (cd "$package" && blood check && blood test)
+          done
+      - name: Generate and inspect static pages
+        run: |
+          (cd web && blood run)
+          (cd lab && blood run) > public/lab.html
+          cp site/dist/{abilities.webp,shard*.png,riot.txt} public/
+          for page in index jungle mid adc support lab; do test -s "public/$page.html"; done
+          if grep -Eiq '<[[:space:]]*(script|iframe|object|embed)|[[:space:]]on[a-z]+[[:space:]]*=|javascript:' public/*.html; then exit 1; fi
+          printf '%s' "$GITHUB_SHA" > public/revision.txt
       - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
         with:
-          path: _site
-
+          path: public
   deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
     needs: build
-    runs-on: ubuntu-slim
-    timeout-minutes: 10
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write
@@ -61,23 +58,16 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
+      - name: Deploy pages
         id: deployment
         uses: actions/deploy-pages@v4
-      - name: Verify the public release
+      - name: Verify public release
         env:
-          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+          URL: ${{ steps.deployment.outputs.page_url }}
         run: |
-          set -euo pipefail
-          base="${SITE_URL%/}"
-          for attempt in {1..12}; do
-            if [[ "$(curl -fsSL --max-time 8 "$base/revision.txt?rev=$GITHUB_SHA")" == "$GITHUB_SHA" ]] &&
-              curl -fsSL --max-time 8 "$base/?rev=$GITHUB_SHA" | grep -F 'src=app.js' >/dev/null &&
-              curl -fsSL --max-time 8 "$base/riot.txt?rev=$GITHUB_SHA" | grep -E '^[a-f0-9-]{36}$' >/dev/null; then
-              echo "Verified $base at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
+          for i in {1..12}; do
+            if [[ "$(curl -fsSL "${URL%/}/revision.txt?rev=$GITHUB_SHA")" == "$GITHUB_SHA" ]] &&
+              curl -fsSL "${URL%/}/riot.txt" | grep -Eq '^[a-f0-9-]{36}$'; then exit 0; fi
             sleep 10
           done
-          echo "::error::Pages did not serve the expected release at $base"
           exit 1

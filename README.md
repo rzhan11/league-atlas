@@ -1,20 +1,31 @@
 # League Atlas
 
-[Explore League Atlas](https://rzhan11.github.io/league-atlas/) across all five roles. Compare champions, builds and bot duos, or open the original top lane guides.
+[Public guide](https://rzhan11.github.io/league-atlas/) · [Builds](https://github.com/rzhan11/league-atlas/actions)
 
-- [Website and Riot Match-V5 collector](site/README.md)
-- [Matchup model and evaluation](model/README.md)
+This branch ports the application, tests and source policy to Blood 0.0.28. GitHub Pages serves generated HTML with native selects and CSS. No application scripts or Riot credentials are shipped. Use Clang 19 and [Blood](https://github.com/anomalyco/blood/releases/tag/v0.0.28).
 
-Serve site/dist as the static root. Run the model from model/ and copy its generated dist/model.js to site/dist/model.js after validating the patch. Keep Riot credentials and the match cache outside the static root.
+## Build and check
 
-## Early game lab
+From the repository root run the following in Bash.
 
-The five playable blue roles share one game clock. Explore a top gank, mid reset or bot-side ward, compare the next minute and undo decisions. This is a rules-based teaching model, separate from the matchup regression. See [the site notes](site/README.md) for test commands, assumptions and coverage through minute 40.
+    set -eo pipefail
+    git ls-files -s -z | (cd guard && blood run)
+    for package in guard web lab research pipeline viewer; do
+      (cd "$package" && blood check && blood test)
+    done
+    (cd web && blood run)
+    (cd lab && blood run) > public/lab.html
+    cp site/dist/{abilities.webp,shard*.png,riot.txt} public/
 
-## Deployment
+Open public/index.html in a modern browser. CI rejects unrecognized tracked paths, executable files, symlinks, nested code, other language extensions and script markup in generated HTML. Keep workflow and policy changes under review. Select the Blood-only job as a required status check on main before merging.
 
-- GitHub Pages [rzhan11.github.io/league-atlas](https://rzhan11.github.io/league-atlas/)
-- In [Pages settings](https://github.com/rzhan11/league-atlas/settings/pages), set Source to **GitHub Actions**.
-- [Publish League Atlas](https://github.com/rzhan11/league-atlas/actions/workflows/pages.yml) runs the site and model tests on pushes to main and publishes only the committed site/dist files. No Riot credentials are needed.
-- For the first deployment or a retry, choose **Run workflow** on main. The legacy publish-pages.sh script only updates the old gh-pages branch and is unnecessary for Actions deployments.
-- Check the root page, #Sim and riot.txt on the target before changing the Riot product URL. If Riot generates a new verification string for the new domain, replace the public ownership proof on that host. Keep production API keys out of Git and static files.
+## Coverage and limitations
+
+- Web covers every role, role-specific setups, both sides of bot lane, ability icons and effects, top guide notes, counters and levels 1–8. The format uses one page per role. Saved matchups, old hash routes, pool matrix, interactive level damage and advanced draft controls still need parity work.
+- [Research](research/README.md) fits a latent matchup model. [Pipeline](pipeline/README.md) processes local Match-V5 and timeline pairs offline. Automated network collection and persistent caching are pending. No raw data in public/.
+- Lab generates four-turn scenarios with undo for each role. Full ten-minute editing is pending. See lab/rules.blood for sourced values. Combat, travel and AI decisions are approximations.
+- In viewer run blood run with the game running. The terminal scoreboard uses local HTTPS via /usr/bin/curl and the public Riot CA through /dev/stdin. Requires compatible POSIX curl. Offline fixtures only, no Windows support yet.
+
+## Snapshot
+
+Riot [Data Dragon 16.24.1](https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/championFull.json) supplies names, descriptions, cooldowns, base stats and art. The final roster field identifies a five-icon strip in abilities.webp. Rebuild those together. Manual effect labels, damage notes and guides require separate patch review. [OP.GG](https://op.gg/lol/champions) 16.24 global Emerald+ ranked snapshots supply 266 builds and 14,256 directional outcomes. Rates are same-role game results. Do not sum opposite samples or infer exact duo results. Blank entries mean missing observations.

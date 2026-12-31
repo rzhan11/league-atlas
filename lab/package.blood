@@ -1,0 +1,5 @@
+Package {
+    name: "lab"
+    caps: [.Stdio]
+    entry: "lab.main"
+}

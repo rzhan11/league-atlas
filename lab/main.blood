@@ -1,0 +1,94 @@
+namespace lab
+
+fn intro(role: Role) -> (str, str) {
+    match role {
+        .Top => ("Top", "Red pushes the first wave. Try to hit level 2 without giving away too much health."),
+        .Jungle => ("Jungle", "Red top is pushing at 37% HP. Gank now or take another camp?"),
+        .Mid => ("Mid", "Your wave reaches their tower. Spend 850g now or stay for another wave?"),
+        .Bot => ("Bot", "Enemy jungle enters river. Compare a ward, a trade and a reset before the gank."),
+        .Support => ("Support", "Protect your carry from a river gank. HP tracks your carry, gold and XP track you.")
+    }
+}
+
+fn label(a: Action) -> str {
+    match a {
+        .Farm => "Last hit", .Push => "Push", .Trade => "Trade", .Recall => "Recall",
+        .Ward => "Ward river", .Retreat => "Back off", .Clear => "Clear camp",
+        .Gank => "Gank top", .Return => "Advance", .Rotate => "Leave top"
+    }
+}
+
+fn clock(sec: i64) -> str {
+    let part = sec % 60
+    if part == 0 { "${sec / 60}:00" } else { "${sec / 60}:$part" }
+}
+
+fn lesson(s: State) -> str {
+    if s.reset == 2 { return "You died on the final move. The next two turns would be spent waiting and walking back." }
+    match s.role {
+        .Top => "A push earns minions quickly but exposes you to the enemy tower. Compare your last hits and HP after an early trade.",
+        .Jungle => "Delaying until after the ward gives red time to react. Compare a fast gank with the guaranteed income of a camp.",
+        .Mid => "Spent gold increases your damage. Check how much farm you gave up to shop, and how healthy you are on return.",
+        .Bot => "Compare what you earned against your remaining HP. A low-health carry may have to abandon the next wave.",
+        .Support => "Stepping back gives up experience, while a ward protects your carry while you stay in XP range. Compare carry health and your level."
+    }
+}
+
+fn panel(s: State, id: str, parent: str, depth: i64, summary: str, mut out: str) {
+    let (name, _) = intro(s.role)
+    let pos = if s.reset == 2 { "Dead" } else if s.reset == 1 { "Returning" } else if !s.in_lane { "Upper jungle" } else if s.role == .Support { "Bot" } else if s.role == .Jungle { "Top" } else { name.clone() }
+    let wave = match s.wave { -2 => "Blue tower", -1 => "Blue side", 1 => "Red side", 2 => "Red tower", _ => "Center" }
+    let ward = if s.red_vision { "Red ward in river" } else if s.ward == 0 { "No wards" } else { "Ward · ${s.ward}s" }
+    let value = s.bank + s.spent - start(s.role).bank
+    out.push("<section id='$id'><header><b>$name · ${clock(s.clock)}</b><small>$depth / 4 turns</small></header>")
+    out.push("<h2>$pos <em>Lv ${level(s.xp)}</em></h2>")
+    out.push("<div class='hp'><div>Blue ${s.hp}%<meter min='0' max='100' value='${s.hp}'></meter></div><div>Red ${s.enemy}%<meter min='0' max='100' value='${s.enemy}'></meter></div></div>")
+    out.push("<p>Wave · $wave &nbsp; / &nbsp; $ward</p><article><div>Gold<b>${s.bank}</b></div><div>Spent<b>${s.spent}</b></div><div>CS<b>${s.cs}</b></div><div>XP<b>${s.xp}</b></div></article>")
+    out.push("<p>$summary</p>")
+    let choices = actions(s)
+    if depth < 4 {
+        out.push("<small>Next 15 seconds</small><nav>")
+        let i: i64 = 0
+        for a in choices {
+            let (next, _) = step(s, a)
+            let gain = next.bank + next.spent - s.bank - s.spent
+            out.push("<a href='#${id}x$i'>${label(a)}<small>+${gain}g · ${next.hp}% HP</small></a>")
+            i += 1
+        }
+        out.push("</nav>")
+    } else {
+        out.push("<p><b>One minute · +${value}g</b> · ${s.cs - start(s.role).cs} CS · ${s.xp - start(s.role).xp} XP</p>")
+    }
+    if depth == 4 { out.push("<small>${lesson(s)}</small>") }
+    out.push("<footer>")
+    if depth > 0 { out.push("<a href='#$parent'>Undo</a> &nbsp; <a href='#$name'>Restart</a> &nbsp; ") }
+    out.push("<a href='#home'>Change role</a></footer></section>")
+    if depth < 4 {
+        let i: i64 = 0
+        for a in choices {
+            let (next, msg) = step(s, a)
+            panel(next, "${id}x$i", id, depth + 1, "${label(a)} · $msg", mut out)
+            i += 1
+        }
+    }
+}
+
+fn page() -> str {
+    let out = r#"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Early game lab · League Atlas</title>
+<style>
+*{box-sizing:border-box}body{color:#edf4fa;background:radial-gradient(ellipse at top,#16363f,#090f19 75%);margin:0 auto;max-width:740px;padding:clamp(16px,4vw,40px);min-height:100vh;font:16px/1.5 system-ui,sans-serif}h1{font-size:clamp(28px,6vw,44px);margin:.6em 0 .3em}h2{margin:.7em 0}a{color:#6ce0c1;text-underline-offset:4px}section{display:none;background:#101d2a;border:1px solid #304755;padding:clamp(16px,4vw,30px);border-radius:18px;scroll-margin:24px}section:target,#home{display:block}section:target~#home{display:none}header,.hp,article,nav{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}small{display:block;color:#9cb5c4;font-size:13px}em,b{color:#efc784}em{font-size:18px;margin-left:8px}article{padding:14px;background:#0a151f;text-align:center;border-radius:10px;color:#adbdcc}article b{display:block;font-size:20px}meter{width:100%;display:block;height:20px}meter::-webkit-meter-optimum-value{background:#54d7b2}.hp div+div meter::-webkit-meter-optimum-value{background:#f88886}.hp div{flex:1}nav{margin:12px 0}nav a{border-radius:10px;border:1px solid #33595c;background:#143032;flex:auto;text-align:center;padding:12px;text-decoration:none;font-weight:600}nav a:hover,nav a:focus-visible{border-color:#ecc785;background:#204648}footer{margin-top:22px;font-size:14px}aside{padding:24px 0;color:#95adbf;font-size:14px}#home a{display:block;text-decoration:none;border-top:1px solid #304755;padding:12px 0;font-size:18px}#home a:hover{color:#efc784}
+</style><a href="./">← League Atlas</a><h1>Early game lab</h1>"#
+    let menu = "<section id='home'><h2>Play the next minute</h2><p>Choose a role. Preview each move, then undo to try another line.</p>"
+    for role in [Role.Top, Role.Jungle, Role.Mid, Role.Bot, Role.Support] {
+        let (name, text) = intro(role)
+        menu.push("<a href='#$name'>$name<small>$text</small></a>")
+        panel(start(role), name, "home", 0, text, mut out)
+    }
+    out.push(menu)
+    out.push("</section>${rules()}</html>")
+    out
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(page())?
+}
