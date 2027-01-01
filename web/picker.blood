@@ -29,7 +29,7 @@ fn picker(roster: Vec<Vec<str>>, role: str, slot: str, title: str, start: str) -
         if selected { current = name.clone() }
         let mark = if selected { " aria-selected=true" } else { "" }
         let sel = if selected { " selected" } else { "" }
-        options.push("<div role=option data-value='$slot$id' data-keywords='${keywords(id,name)}'$mark>$name</div>")
+        options.push("<div class='pic$id' role=option data-value='$slot$id' data-keywords='${keywords(id,name)}'$mark>$name</div>")
         fallback.push("<option value='$slot$id'$sel>$name</option>")
     }
     assert !current.is_empty()
@@ -50,4 +50,21 @@ test "search aliases and fallback share the same selection" {
     assert html.contains("value='bKhazix' selected")
     assert html.contains("aria-selected=true>Kha&#39;Zix")
     assert !html.contains("aria-selected=true>Garen")
+}
+
+fn role_title(role: str) -> str {
+    match role {
+        "top" => "Top", "mid" => "Mid", "jungle" => "Jungle", "adc" => "ADC", _ => "Support"
+    }
+}
+
+fn role_icon(role: str) -> str {
+    let path = match role {
+        "top" => "M2 2H22L17 7H7V17L2 22ZM10 10H15V15H10ZM21 10V21H10L13 18H18V13Z",
+        "mid" => "M2 2H14L11 5H5V11L2 14ZM22 22H10L13 19H19V13L22 10ZM2 22L18 2H23L6 22Z",
+        "adc" => "M22 22H2L7 17H17V7L22 2ZM9 9H14V14H9ZM3 14V3H14L11 6H6V11Z",
+        "jungle" => "M4 1Q12 7 13 16L20 1L16 17L12 23L8 18L1 8L9 14ZM17 20L19 13L23 9Z",
+        _ => "M12 1L16 5L12 9L8 5ZM1 5L10 11L8 15L4 12ZM23 5L14 11L16 15L20 12ZM12 11L15 19L12 23L9 19Z"
+    }
+    "<svg viewBox='0 0 24 24' width=21 height=21 aria-hidden=true fill=currentColor><path d='$path'/></svg>"
 }

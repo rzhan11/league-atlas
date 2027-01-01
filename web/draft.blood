@@ -36,66 +36,72 @@ fn ranked(rates: Vec<Vec<str>>, enemy: str) -> Vec<Choice> {
     rows
 }
 
-fn draft_rows(d: Data, rows: Vec<Choice>) -> str {
-    let out = "<div class='pickrow captions'><span>Pick</span><span>Win rate</span><span>Games</span></div>"
+fn heading(label: str, info: str) -> str {
+    "<div class=panel><div class=panelhead><h3>$label</h3><small>$info</small></div><div class=columns><span>#</span><span>Champion</span><span>Win rate</span><span>Games</span></div><div class=scroll>"
+}
+
+fn choice_link(d: Data, id: str, pos: u64, rate: str, n: u64, personal: bool) -> str {
+    let name = d.names.get(id) ?? id.clone()
+    let main = personal && (id == "Garen" || id == "Pantheon" || id == "Mordekaiser")
+    let badge = if main { "<small>Main</small>" } else { "" }
+    let num = if n >= 100 { "$pos" } else { "·" }
+    let wr = if n > 0 { "$rate%" } else { "—" }
+    let games = if n > 0 { "$n" } else { "—" }
+    let tone = if n < 100 { "few" } else if (std.num.parse_f64(rate) ?? 0.0) >= 50.0 { "up" } else { "down" }
+    let warning = if n > 0 && n < 100 { "<small>Low sample</small>" } else { "" }
+    "<a href='#vs-$id' class='pickrow $tone'><span>$num</span><span class='who pic$id'>$name$badge</span><b>$wr</b><span>$games$warning</span></a>"
+}
+
+fn personal_table(d: Data, rows: Vec<Choice>) -> str {
+    let out = heading("My pool","Top")
     for i in 0..rows.len() {
         let p = rows[i].clone()
-        let id = p.id.clone()
-        let name = d.names.get(id) ?? id.clone()
-        let badge = if id == "Garen" || id == "Pantheon" || id == "Mordekaiser" { "<small>Main</small>" } else { "" }
-        let num = if p.games >= 100 { "${i+1}" } else { "·" }
-        let wr = if p.games > 0 { "${p.rate}%" } else { "—" }
-        let n = if p.games > 0 { "${p.games}" } else { "—" }
-        let best = if i == 0 && p.games >= 100 { " best" } else { "" }
-        let warning = if p.games > 0 && p.games < 100 { "<small>Low sample</small>" } else { "" }
-        out.push("<button class='pickrow$best' popovertarget='guide-$id'><span class=who><span>$num</span><img width=36 height=36 loading=lazy alt='' src='$id.png'><span>$name$badge</span></span><span>$wr</span><span>$n$warning</span><span aria-hidden=true>›</span></button>")
+        out.push(choice_link(d,p.id,i+1,p.rate,p.games,true))
     }
+    out.push("</div></div>")
     out
 }
 
-fn draft(d: Data) -> str {
-    // Limit ranking work to the pool. Ignore the reverse view of the same matchup.
+// Use each candidate's own counter table. Never invert or combine opposing samples.
+fn counters(d: Data, role: str) -> str {
+    let out = "<div class=rankings>"
     let ids = pool()
-    let rates = Vec.new<Vec<str>>()
-    let known = Set.new<str>()
-    for r in d.rates {
-        if r[0] == "top" && ids.contains(r[1]) {
-            known.insert(r[2].clone())
-            rates.push(r.clone())
-        }
-    }
-    let out = "<main class=draft><h2>Top draft</h2><div class=choices>"
-    out.push(picker(d.roster,"draft","b","Enemy top","Darius"))
-    out.push("</div><div class=match><div aria-live=polite>")
-    for e in d.roster {
-        let enemy = e[0].clone()
-        if !known.contains(enemy) { continue }
-        let rows = ranked(rates,enemy)
-        out.push("<div class='hidden b$enemy'><h3>Your pool vs ${e[1]}</h3>")
-        out.push(draft_rows(d,rows))
-        out.push("</div>")
+    let personal = Vec.new<Vec<str>>()
+    let groups = Map.new<str,Vec<Vec<str>>>()
+    for row in d.rates {
+        if row[0] != role { continue }
+        if role == "top" && ids.contains(row[1]) { personal.push(row.clone()) }
+        if (std.num.parse_u64(row[4]) ?? 0) < 100 { continue }
+        let group = groups.remove(row[2]) ?? Vec.new<Vec<str>>()
+        group.push(row.clone())
+        groups.insert(row[2].clone(),move group)
     }
     let missing = "hidden"
     for e in d.roster {
-        if !known.contains(e[0]) { missing.push(" b${e[0]}") }
-    }
-    out.push("<div class='$missing'><h3>No top matchup sample</h3><p>Unranked · Select a champion to read their guide.</p>")
-    out.push(draft_rows(d,ranked(rates,"")))
-    out.push("</div></div><p><small>Game win rate · Ranked at 100+ games. Select a pick for its build and level-by-level plan.</small></p>")
-    for r in d.roster {
-        let id = r[0].clone()
-        if !ids.contains(id) { continue }
-        out.push("<article popover id='guide-$id' class=guide><button class=close aria-label='Close guide' popovertarget='guide-$id' popovertargetaction=hide>×</button>")
-        for note in d.pairs {
-            if note[0] == id {
-                let enemy = d.names.get(note[1]) ?? note[1].clone()
-                out.push("<p class='hidden b${note[1]}'><b>${r[1]} vs $enemy</b><br>${note[2]}</p>")
-            }
+        let enemy = e[0].clone()
+        let picks = groups.remove(enemy) ?? Vec.new<Vec<str>>()
+        if picks.is_empty() {
+            missing.push(" b$enemy")
+            continue
         }
-        out.push(profile(d,"top",r))
-        out.push("</article>")
+        picks.sort_by { x,y =>
+            let a = std.num.parse_f64(x[3]) ?? 0.0
+            let b = std.num.parse_f64(y[3]) ?? 0.0
+            if a == b { (std.num.parse_u64(y[4]) ?? 0).cmp(std.num.parse_u64(x[4]) ?? 0) }
+            else { b.cmp(a) }
+        }
+        out.push("<div class='hidden b$enemy'><div class=tables>")
+        if role == "top" { out.push(personal_table(d,ranked(personal,enemy))) }
+        out.push(heading("Best picks vs ${e[1]}","100+ games"))
+        for i in 0..picks.len() {
+            let p = picks[i].clone()
+            out.push(choice_link(d,p[1],i+1,p[3],std.num.parse_u64(p[4]) ?? 0,false))
+        }
+        out.push("</div></div></div></div>")
     }
-    out.push("</div></main>")
+    out.push("<div class='$missing'><div class=tables>")
+    if role == "top" { out.push(personal_table(d,ranked(personal,""))) }
+    out.push("<div class='panel empty'><h3>No ranked counters yet</h3><p>No picks with 100+ games in this lane. You can still compare abilities and builds.</p><a href='#build'>Compare champions →</a></div></div></div></div>")
     out
 }
 
