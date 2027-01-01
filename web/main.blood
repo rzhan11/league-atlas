@@ -20,6 +20,7 @@ fn table(name: str, width: u64) -> Vec<Vec<str>> needs { std.sys.Fs } fails { st
 struct Data {
     roster: Vec<Vec<str>>, builds: Vec<Vec<str>>, rates: Vec<Vec<str>>, tips: Vec<Vec<str>>, plans: Vec<Vec<str>>, pairs: Vec<Vec<str>>,
     icons: Map<str,str>, names: Map<str,str>
+    late: Map<str,Vec<str>> = Map.new<str,Vec<str>>()
 }
 
 fn load() -> Data needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
@@ -31,7 +32,11 @@ fn load() -> Data needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } 
     let names = Map.new<str,str>()
     let roster = table("roster",36)?
     for r in roster { names.insert(r[0].clone(),r[1].clone()) }
-    Data { roster: move roster, icons: move icons, names: move names,
+    let late = Map.new<str,Vec<str>>()
+    for r in table("late",5)? {
+        late.insert("${r[0]}/${r[1]}",["16.24 snapshot",r[2].clone(),r[3].clone(),r[4].clone()])
+    }
+    Data { late: move late, roster: move roster, icons: move icons, names: move names,
         builds: table("builds",13)?, rates: table("rates",5)?, tips: table("tips",9)?,
         plans: table("plans",13)?, pairs: table("pairs",3)? }
 }

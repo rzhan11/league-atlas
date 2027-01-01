@@ -72,9 +72,18 @@ fn update_rates(mut d: Data, manifest: str) needs {std.sys.Fs} fails {std.sys.Io
             for j in 0..3 { d.builds[i][j+2] = update.stats[j].clone() }
             d.builds[i].push(esc("${meta[3]} · ${meta[4]}"))
             if meta[6] != "-" {
-                if recommended(std.sys.Fs.read_text(meta[6])?,meta,d.icons) is .Some(build) {
-                    for j in 0..8 { d.builds[i][5+j] = build[j].clone() }
-                    d.builds[i].push(esc(meta[4]))
+                let page = std.sys.Fs.read_text(meta[6])?
+                if correct_page(page,meta) {
+                    let choices: Vec<str> = [esc("${meta[3]} · ${meta[4]}"),slot_options(page,"Fourth",d.icons),slot_options(page,"Fifth",d.icons),slot_options(page,"Sixth",d.icons)]
+                    // Some support pages end at five completed items.
+                    let complete = !choices[3].is_empty() || (meta[0] == "support" && !page.contains(">Sixth Item<"))
+                    if !choices[1].is_empty() && !choices[2].is_empty() && complete {
+                        d.late.insert(key.clone(),choices)
+                    }
+                    if recommended(page,d.icons,meta[0]) is .Some(build) {
+                        for j in 0..8 { d.builds[i][5+j] = build[j].clone() }
+                        d.builds[i].push(esc(meta[4]))
+                    }
                 }
             }
             for row in update.rates { rows.push(row.clone()) }

@@ -108,9 +108,12 @@ fn skill_path(cell: str) -> str {
     path[path.len()-15..path.len()].clone()
 }
 
-fn recommended(html: str, meta: Vec<str>, icons: Map<str,str>) -> Option<Vec<str>> {
-    if !html.contains("rel=\"canonical\" href=\"https://op.gg/lol/champions/${meta[2]}/build/${meta[0]}\"") ||
-        !html.contains("Build Patch ${meta[3]}:") || !html.contains("Ranked Solo/Duo, Emerald+, All Servers") { return .None }
+fn correct_page(html: str, meta: Vec<str>) -> bool {
+    html.contains("rel=\"canonical\" href=\"https://op.gg/lol/champions/${meta[2]}/build/${meta[0]}\"") &&
+        html.contains("Build Patch ${meta[3]}:") && html.contains("Ranked Solo/Duo, Emerald+, All Servers")
+}
+
+fn recommended(html: str, icons: Map<str,str>, role: str) -> Option<Vec<str>> {
     let data = html.replace("\\\"","\"").split("\"selectedPerkIds\":[")
     if data.len() < 2 { return .None }
     let ids = data[1].split("]")[0].split(",")
@@ -153,7 +156,7 @@ fn recommended(html: str, meta: Vec<str>, icons: Map<str,str>) -> Option<Vec<str
     let boots = gear_list(first_cell(html,"Boots"),icons,1,1)
     let core = gear_list(first_cell(html,"Core builds"),icons,3,4)
     let upgrade = ""
-    if meta[0] == "support" {
+    if role == "support" {
         let cell = first_cell(html,"Support items")
         let parts = cell.split("</strong>")[0].split(">")
         upgrade = parts[parts.len()-1].replace("&#x27;","&#39;")

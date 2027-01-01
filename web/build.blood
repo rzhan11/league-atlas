@@ -103,6 +103,6 @@ fn setup(d: Data, r: Vec<str>, champ: Vec<str>) -> str {
     let i = core.len()-3
     if i > 0 { out.push(loadout(d,"Early buy",core[0])) }
     out.push(loadout(d,"Core items","${core[i]}|${r[10]}|${core[i+1]}"))
-    out.push(loadout(d,"Fourth item",core[i+2]))
+    out.push(late_items(d,r,core))
     out
 }

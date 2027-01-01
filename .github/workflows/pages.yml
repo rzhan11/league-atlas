@@ -77,7 +77,6 @@ jobs:
           while IFS=$'\t' read -r role id rest; do
             [[ "$role" =~ ^(top|jungle|mid|adc|support)$ && "$id" =~ ^[A-Za-z0-9]+$ ]]
             slug=${id,,}
-            [[ "$slug" != monkeyking ]] || slug=wukong
             file=".collector/$role-$id"
             i=$((i+1))
             fetch=false

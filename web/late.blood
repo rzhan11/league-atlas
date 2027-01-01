@@ -1,0 +1,103 @@
+namespace web
+
+// Each slot is an independent distribution over completed games. Keep counts
+// with rates, never sort on win rate, and never insert source HTML.
+fn slot_options(html: str, label: str, icons: Map<str,str>) -> str {
+    let heading = html.split(">$label Item<")
+    if heading.len() < 2 { return "" }
+    let blocks = heading[1].split("</table>")
+    if blocks.len() < 2 { return "" }
+    let items = Vec.new<Vec<str>>()
+    let seen = Set.new<str>()
+    for row in blocks[0].split("</tr>") {
+        let img = row.split("<img alt=\"")
+        let win = row.split("%</strong>")
+        if img.len() != 2 || win.len() != 2 || !row.contains("/item/") { continue }
+        let name = img[1].split("\"")[0].replace("&#x27;","&#39;")
+        let .Some(_) = icons.lookup(name) else { continue }
+        let fields = win[0].split(">")
+        let rate = fields[fields.len()-1].clone()
+        let count = win[1].split(" game")
+        if count.len() != 2 { continue }
+        let text = count[0].split(">")
+        let n = std.num.parse_u64(text[text.len()-1].replace(",","")) ?? 0
+        if n == 0 || n > 100000000 || !percent(rate) || !seen.insert(name.clone()) { continue }
+        items.push([name,rate,"$n"])
+    }
+    items.sort_by { a,b => (std.num.parse_u64(b[2]) ?? 0).cmp(std.num.parse_u64(a[2]) ?? 0) }
+    let out = ""
+    for i in 0..items.len() {
+        if i == 5 { break }
+        if i > 0 { out.push("|") }
+        out.push("${items[i][0]}~${items[i][1]}~${items[i][2]}")
+    }
+    out
+}
+
+fn game_count(n: u64) -> str {
+    if n == 1 { return "1 game" }
+    let text = "$n"
+    if n < 1000 { return "$text games" }
+    let pos = text.len()-3
+    "${text[0..pos]},${text[pos..text.len()]} games"
+}
+
+fn slot_cards(d: Data, options: str, bought: Vec<str>) -> Vec<str> {
+    let cards = Vec.new<str>()
+    for option in options.split("|") {
+        let v = option.split("~")
+        if v.len() != 3 || bought.contains(v[0]) { continue }
+        let n = std.num.parse_u64(v[2]) ?? 0
+        if n == 0 || !percent(v[1]) { continue }
+        let games = game_count(n)
+        let sample = if n < 100 { "<em>Low sample</em>" } else { "" }
+        cards.push("<div class=alternative>${tile(d,v[0],"")}<div><span>${v[0]}</span><b>${v[1]}%</b><small>$games</small>$sample</div></div>")
+    }
+    cards
+}
+
+fn late_items(d: Data, build: Vec<str>, core: Vec<str>) -> str {
+    let last = core.len()-1
+    let key = "${build[0]}/${build[1]}"
+    let .Some(slots) = d.late.lookup(key) else { return loadout(d,"Fourth item",core[last]) }
+    let bought: Vec<str> = [core[last-2].clone(),core[last-1].clone(),build[10].clone(),build[12].clone()]
+    let labels = ["4th","5th","6th"]
+    let out = "<section class=late><div class=follow><small>Usual fourth with this core</small>${tile(d,core[last],"")}${core[last]}</div>"
+    out.push("<h4>Item options</h4><small>Win rate by slot · Most played first</small><div class=slotgrid>")
+    let more = ""
+    let extra = false
+    for i in 0..3 {
+        let cards = slot_cards(d,slots[i+1],bought)
+        out.push("<div><h5>${labels[i]} item</h5>")
+        more.push("<div>")
+        for j in 0..cards.len() {
+            if j < 3 { out.push(cards[j]) }
+            else { extra = true; more.push(cards[j]) }
+        }
+        if cards.is_empty() {
+            if i == 0 { out.push("<div class=alternative>${tile(d,core[last],"")}${core[last]}</div>") }
+            else { out.push("<small>No sample available</small>") }
+        }
+        more.push("</div>")
+        out.push("</div>")
+    }
+    out.push("</div>")
+    if extra {
+        out.push("<details><summary>More options</summary><div class=slotgrid>$more</div></details>")
+    }
+    out.push("<small>OP.GG · ${slots[0]} · Each slot is independent. Skip items you already bought.</small></section>")
+    out
+}
+
+test "slot choices keep small samples, ignore duplicates and rank by count" {
+    let icons = Map.new<str,str>()
+    icons.insert("Thornmail","")
+    icons.insert("Sterak&#39;s Gage","")
+    let one = "<tr><img alt=\"Thornmail\" src=\"/item/1.png\"><strong>100%</strong><span>1 game</span></tr>"
+    let many = "<tr><img alt=\"Sterak&#x27;s Gage\" src=\"/item/2.png\"><strong>53.2%</strong><span>1,245 games</span></tr>"
+    let html = "<span>Fourth Item</span>$one$many$one</table>"
+    assert slot_options(html,"Fourth",icons) == "Sterak&#39;s Gage~53.2~1245|Thornmail~100~1"
+    assert game_count(1) == "1 game" && game_count(14002) == "14,002 games"
+    assert slot_options(html,"Fifth",icons).is_empty()
+    assert slot_options(html.replace("100%","200%"),"Fourth",icons) == "Sterak&#39;s Gage~53.2~1245"
+}
