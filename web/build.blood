@@ -1,0 +1,108 @@
+namespace web
+
+// Data Dragon 16.24.1 slot order, paired with the build snapshot.
+fn paths() -> Vec<Vec<str>> {
+    [
+        ["Domination","Electrocute|Dark Harvest|Hail of Blades","Cheap Shot|Taste of Blood|Sudden Impact","Sixth Sense|Grisly Mementos|Deep Ward","Treasure Hunter|Relentless Hunter|Ultimate Hunter"],
+        ["Inspiration","Glacial Augment|Unsealed Spellbook|First Strike","Hextech Flashtraption|Magical Footwear|Cash Back","Triple Tonic|Time Warp Tonic|Biscuit Delivery","Cosmic Insight|Approach Velocity|Jack Of All Trades"],
+        ["Precision","Press the Attack|Lethal Tempo|Fleet Footwork|Conqueror","Absorb Life|Triumph|Presence of Mind","Legend: Alacrity|Legend: Haste|Legend: Bloodline","Coup de Grace|Cut Down|Last Stand"],
+        ["Resolve","Grasp of the Undying|Aftershock|Guardian","Demolish|Font of Life|Shield Bash","Conditioning|Second Wind|Bone Plating","Overgrowth|Revitalize|Unflinching"],
+        ["Sorcery","Summon Aery|Arcane Comet|Stormraider&#39;s Surge|Deathfire Touch","Axiom Arcanist|Manaflow Band|Nimbus Cloak","Transcendence|Celerity|Absolute Focus","Scorch|Waterwalking|Gathering Storm"]
+    ]
+}
+
+fn tile(d: Data, name: str, state: str) -> str {
+    let key = name.split(" ×")[0].clone()
+    let .Some(pos) = d.icons.lookup(key) else { return "<span>$name</span>" }
+    let label = if state == "chosen" { "$name · selected" } else { name.clone() }
+    "<span class='tile $state' role=img title='$label' aria-label='$label' style='background-position:$pos'></span>"
+}
+
+fn rune_tree(d: Data, runes: Vec<str>, primary: bool) -> str {
+    let anchor = if primary { runes[0].clone() } else { runes[4].clone() }
+    for path in paths() {
+        let found = false
+        for row in path { if row.split("|").contains(anchor) { found = true } }
+        if !found { continue }
+        let out = "<div class=tree><div class=path>${tile(d,path[0],"")}${path[0]}</div>"
+        let begin: u64 = if primary { 1 } else { 2 }
+        for i in begin..5 {
+            let key = if i == 1 { "key" } else { "" }
+            out.push("<div class='runes $key'>")
+            for option in path[i].split("|") {
+                let state = if runes.contains(option) { "chosen" } else { "dim" }
+                out.push(tile(d,option,state))
+            }
+            out.push("</div>")
+        }
+        out.push("</div>")
+        return out
+    }
+    "<p>$anchor</p>"
+}
+
+fn shards(d: Data, values: Vec<str>) -> str {
+    let rows = [["Adaptive Force","Attack Speed","Ability Haste"],["Adaptive Force","Move Speed","Health Scaling"],["Health","Tenacity and Slow Resist","Health Scaling"]]
+    let out = "<div class=shards><h4>Stat shards</h4>"
+    for i in 0..3 {
+        out.push("<div class=runes>")
+        for name in rows[i] {
+            let state = if values[i] == name { "chosen" } else { "dim" }
+            out.push(tile(d,name,state))
+        }
+        out.push("</div>")
+    }
+    out.push("</div>")
+    out
+}
+
+fn skill_grid(r: Vec<str>, order: str) -> str {
+    if order.is_empty() { return "<small>No skill order recorded for this role.</small>" }
+    let idx = std.num.parse_u64(r[35]) ?? 999
+    let keys = ["Q","W","E","R"]
+    let out = "<div class=skills role=table aria-label='Skill order by level'>"
+    for i in 0..4 {
+        let k = keys[i].clone()
+        let name = r[15+i*5].clone()
+        out.push("<div role=row class='skill skill$k'><div role=rowheader title='$k · $name'><span class=art style='background-position:-${(idx%8*5+i+1)*48}px -${idx/8*48}px'></span>$k</div>")
+        for j in 0..order.len() {
+            if order[j..j+1] == k {
+                out.push("<b role=cell title='Level ${j+1} · $name'>${j+1}</b>")
+            } else { out.push("<span role=cell></span>") }
+        }
+        out.push("</div>")
+    }
+    out.push("</div>")
+    out
+}
+
+fn loadout(d: Data, title: str, list: str) -> str {
+    let out = "<div class=loadout><h4>$title</h4><div>"
+    for item in list.split("|") {
+        if !item.is_empty() { out.push("<div>${tile(d,item,"")}<small>$item</small></div>") }
+    }
+    out.push("</div></div>")
+    out
+}
+
+fn setup(d: Data, r: Vec<str>, champ: Vec<str>) -> str {
+    let out = "<div class=metrics><span>Win <b>${r[2]}%</b></span><span>Pick <b>${r[3]}%</b></span><span>Ban <b>${r[4]}%</b></span></div>"
+    let source = if r.len() > 14 { "Build · OP.GG ${r[13]}" } else { "Build · OP.GG 16.24 snapshot" }
+    out.push("<small class=buildsource>$source</small>")
+    let runes = r[6].split("|")
+    let stats = r[7].split("|")
+    assert runes.len() == 6 && stats.len() == 3
+    out.push("<div class=runegrid>${rune_tree(d,runes,true)}<div>${rune_tree(d,runes,false)}${shards(d,stats)}</div></div>")
+    out.push("<details class=names><summary>Rune and shard names</summary>${r[6].replace("|"," · ")}<p>${r[7].replace("|"," · ")}</p></details>")
+    out.push(loadout(d,"Summoner spells",r[8]))
+    out.push("<h4>Skill order</h4>${skill_grid(champ,r[5])}")
+    let start = if r[0] == "support" { "World Atlas|${r[9]}" } else { r[9].clone() }
+    out.push(loadout(d,"Starting items",start))
+    if !r[12].is_empty() { out.push(loadout(d,"Support upgrade",r[12])) }
+    let core = r[11].split("|")
+    let i = core.len()-3
+    if i > 0 { out.push(loadout(d,"Early buy",core[0])) }
+    out.push(loadout(d,"Core items","${core[i]}|${r[10]}|${core[i+1]}"))
+    out.push(loadout(d,"Fourth item",core[i+2]))
+    out
+}

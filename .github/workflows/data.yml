@@ -1,7 +1,7 @@
-name: Riot data freshness
+name: Review static art and manual guide coverage
 on:
   schedule:
-    - cron: '35 15 * * *'
+    - cron: '35 15 * * 1'
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,15 +9,14 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     steps:
-      - name: Compare latest Data Dragon release and champion source
+      - name: Check champion roster and rune layout against bundled sprites
         shell: bash
         run: |
           set -euo pipefail
           origin=https://ddragon.leagueoflegends.com
           latest=$(curl -fsSL --retry 3 "$origin/api/versions.json" | jq -er '.[0]')
-          if [[ "$latest" != "16.24.1" ]]; then
-            echo "::error::Riot released $latest. Review changes and refresh the League Atlas snapshot before updating this pin."
-            exit 1
-          fi
-          curl -fsSL --retry 3 "$origin/cdn/$latest/data/en_US/championFull.json" -o championFull.json
-          echo '2066acb17de237b49ded27069a28c526c5d0226d119527fac42a3c21f48654c2  championFull.json' | sha256sum -c -
+          [[ "$latest" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          curl -fsSL --retry 3 "$origin/cdn/$latest/data/en_US/champion.json" -o champion.json
+          diff <(cut -f1 data/roster.tsv | sort) <(jq -r '.data | keys[]' champion.json | sort)
+          curl -fsSL --retry 3 "$origin/cdn/$latest/data/en_US/runesReforged.json" -o runes.json
+          echo '74d1e211982f4c976f2c76c1229f5c09b6eabdf2bf76b8f1bbd6d7248a60fc44  runes.json' | sha256sum -c -

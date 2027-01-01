@@ -1,6 +1,6 @@
 Package {
     name: "web"
     version: "0.1.0"
-    caps: [.Fs, .Stdio]
+    caps: [.Fs, .Stdio, .Env]
     entry: "web.main"
 }

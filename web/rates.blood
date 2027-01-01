@@ -1,0 +1,94 @@
+namespace web
+
+// OP.GG counter pages contain the selected champion's perspective. Read only
+// public numeric aggregates and known champion IDs, never copy HTML to the site.
+fn percent(s: str) -> bool {
+    if s.is_empty() || s.len() > 8 { return false }
+    for c in s.chars() { if c != 46 && (c < 48 || c > 57) { return false } }
+    let n = std.num.parse_f64(s) ?? -1.0
+    n >= 0.0 && n <= 100.0
+}
+
+fn summary_rate(html: str, label: str) -> str {
+    let parts = html.split("$label</em><b ")
+    if parts.len() < 2 { return "" }
+    let text = parts[1].split("%")[0].split(">")
+    if text.len() != 2 { return "" }
+    text[1].clone()
+}
+
+struct Update { stats: Vec<str>, rates: Vec<Vec<str>> }
+
+fn parse_page(html: str, meta: Vec<str>, names: Map<str,str>) -> Option<Update> {
+    let role = meta[0].clone()
+    let own = meta[1].clone()
+    if !html.contains("rel=\"canonical\" href=\"https://op.gg/lol/champions/${meta[2]}/counters/$role\"") ||
+       !html.contains("Counters Patch ${meta[3]}:") || !html.contains("Ranked Solo/Duo, Emerald+, All Servers") { return .None }
+    let stats = Vec.new<str>()
+    for label in ["Win rate","Pick rate","Ban rate"] {
+        let value = summary_rate(html,label)
+        if !percent(value) { return .None }
+        stats.push(value)
+    }
+    let rows = Vec.new<Vec<str>>()
+    let seen = Set.new<str>()
+    let data = html.replace("\\\"","\"").split("\"play\":")
+    for i in 1..data.len() {
+        let parts = data[i].split(",")
+        if parts.len() < 4 || !parts[1].starts_with("\"win\":") || !parts[2].starts_with("\"win_rate\":") ||
+            !parts[3].starts_with("\"champion\":{\"image_url\":\"https://opgg-static.akamaized.net/") { continue }
+        let path = parts[3].split("/champion/")
+        if path.len() != 2 { continue }
+        let enemy = path[1].split(".png")[0].clone()
+        if enemy == own { continue }
+        let .Some(_) = names.lookup(enemy) else { continue }
+        let n = std.num.parse_u64(parts[0]) ?? 0
+        let win = std.num.parse_u64(parts[1].replace("\"win\":","")) ?? n+1
+        let rate = parts[2].replace("\"win_rate\":","")
+        if n == 0 || n > 100000000 || win > n || !percent(rate) { return .None }
+        let diff = (std.num.parse_f64(rate) ?? -1.0) - 100.0 * win.to_f64()/n.to_f64()
+        if diff < -0.011 || diff > 0.011 || !seen.insert(enemy.clone()) { return .None }
+        rows.push([role.clone(),own.clone(),enemy,rate,"$n",esc("${meta[3]} · ${meta[4]}")])
+    }
+    if rows.len() < 5 { return .None }
+    .Some(Update { stats: move stats, rates: move rows })
+}
+
+fn update_rates(mut d: Data, manifest: str) needs {std.sys.Fs} fails {std.sys.IoError, std.Malformed} {
+    let replaced = Set.new<str>()
+    let rows = Vec.new<Vec<str>>()
+    for line in manifest.lines() {
+        if line.is_empty() { continue }
+        let meta = line.split(" ")
+        assert meta.len() == 7
+        let key = "${meta[0]}/${meta[1]}"
+        let .Some(update) = parse_page(std.sys.Fs.read_text(meta[5])?,meta,d.names) else { continue }
+        let before: u64 = 0
+        for r in d.rates { if r[0] == meta[0] && r[1] == meta[1] { before = before+1 } }
+        if update.rates.len()*4 < before*3 { continue }
+        for i in 0..d.builds.len() {
+            if d.builds[i][0] != meta[0] || d.builds[i][1] != meta[1] { continue }
+            assert replaced.insert(key.clone())
+            for j in 0..3 { d.builds[i][j+2] = update.stats[j].clone() }
+            d.builds[i].push(esc("${meta[3]} · ${meta[4]}"))
+            if meta[6] != "-" {
+                if recommended(std.sys.Fs.read_text(meta[6])?,meta,d.icons) is .Some(build) {
+                    for j in 0..8 { d.builds[i][5+j] = build[j].clone() }
+                    d.builds[i].push(esc(meta[4]))
+                }
+            }
+            for row in update.rates { rows.push(row.clone()) }
+            break
+        }
+    }
+    if !manifest.is_empty() { assert !replaced.is_empty() }
+    for row in d.rates {
+        if !replaced.contains("${row[0]}/${row[1]}") { rows.push(row.clone()) }
+    }
+    d.rates = move rows
+}
+
+test "reject missing or non-numeric rates" {
+    assert !percent("101") && !percent("NaN") && !percent("<b>") && percent("54.63")
+    assert summary_rate("Win rate</em><b class='n'>50.70%</b>","Win rate") == "50.70"
+}

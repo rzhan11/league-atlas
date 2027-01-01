@@ -25,10 +25,7 @@ article{padding:1.1rem;background:#191932;border:1px solid var(--line);border-ra
 img{border-radius:25%}
 .metrics{padding:.9rem 0;color:#bacdde}
 .metrics b{display:block;color:var(--aqua)}
-.order{display:flex;flex-wrap:wrap;gap:3px}
-.order span{background:#29294c;border-radius:.35rem;text-align:center;font-size:.72rem;padding:.15rem 0;min-width:1.5rem;color:#98aec7}
-.order b{display:block;font-size:.96rem}
-.item,em{display:inline-flex;align-items:center;gap:.45rem;background:#232347;padding:.3rem .5rem;border-radius:.45rem;margin:.15rem .3rem .15rem 0;font-size:.9rem;font-style:normal}
+em{display:inline-flex;align-items:center;gap:.45rem;background:#232347;padding:.3rem .5rem;border-radius:.45rem;margin:.15rem .3rem .15rem 0;font-size:.9rem;font-style:normal}
 .c{color:#ff9ead}.s{color:#81cfff}.p{color:#d9bcff}.h{color:#75ebb3}.m{color:#ffd590}
 footer{margin:2rem 0;font-size:.85rem}
 .hidden{display:none}
@@ -169,3 +166,40 @@ nav a{flex-direction:column;gap:4px;font-size:.73rem;padding:.4rem 0}
 .personal :is(.columns,.pickrow){grid-template-columns:2rem minmax(0,1fr) 19% 19% .55rem}
 .rankings :is(.columns,.pickrow){padding-right:1.8rem}
 }
+.deck article{container-type:inline-size}
+.tile{display:inline-block;flex:none;width:40px;height:40px;background-image:url(builds.webp);border-radius:6px}
+.runegrid{display:grid;grid-template-columns:1.2fr 1fr;gap:.55rem;padding:.8rem .2rem;background:#111126;border-radius:10px}
+.runegrid>div+div{border-left:1px solid var(--line)}
+.runes,.path{display:flex;align-items:center;justify-content:center;gap:clamp(5px,3cqw,17px);min-height:42px}
+.path{font-size:.88rem;font-weight:700;gap:.42rem;min-height:32px}
+.path .tile,.runes .tile{border-radius:50%;zoom:.74}
+.runegrid>.tree .runes{min-height:59px}
+.runes.key .tile{zoom:1}
+.tile.dim{filter:grayscale(1);opacity:.34}
+.tile.dim:hover{opacity:.78}
+.tile.chosen{box-shadow:0 0 0 2px #ffc965,0 0 13px #e9b44f55;background-color:#070815}
+.shards h4{text-align:center;font-size:.64rem;margin:.5rem 0 .2rem}
+.shards .tile{zoom:.56}.shards .runes{min-height:29px}
+.names{font-size:.83rem;color:#c8c8e0}
+.skill{display:grid;grid-template-columns:2.4fr repeat(15,1fr);gap:2px;margin-bottom:3px;font-size:clamp(.65rem,2.85cqw,.84rem);--skill:#6cbcf5}
+.skillW{--skill:#6ad7be}.skillE{--skill:#b09afa}.skillR{--skill:#ffca65}
+.skill>*{display:flex;justify-content:center;align-items:center;border-radius:3px;background:#252543}
+.skill>div{background:none;font-size:.85rem;color:var(--skill);justify-content:start;font-weight:700}
+.skill .art{zoom:.57;margin-right:9px}
+.skill b{background:var(--skill);color:#111225}
+.loadout>div{display:flex;align-items:flex-start;gap:.65rem}
+.loadout>div>div{display:flex;flex:1;max-width:32%;flex-direction:column;align-items:center;text-align:center;gap:.35rem}
+.loadout small{color:#d8d9f0;line-height:1.25;font-size:.76rem}
+.loadout .tile{box-shadow:0 0 0 1px #5b5b80}
+.loadout{padding-bottom:.75rem;border-bottom:1px solid var(--line)}
+.buildsource{display:block;margin-bottom:.5rem;font-size:.76rem}
+@container (max-width:380px){
+.runes.key .tile{zoom:.72}.path .tile,.runes .tile{zoom:.62}.shards .tile{zoom:.47}
+.skill .art{zoom:.42}.skill{gap:1px}.skill>div{font-size:.7rem}
+.runegrid>.tree .runes{min-height:53px}.runes{min-height:36px}
+}
+@media(max-width:790px){
+.deck{grid-template-columns:minmax(0,1fr)}
+.deck article{grid-column:1!important;grid-row:auto}
+}
+.fresh{display:inline-block;width:5px;height:5px;border-radius:50%;background:#64d9f2;vertical-align:middle;margin-right:4px}

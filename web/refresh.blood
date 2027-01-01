@@ -1,0 +1,57 @@
+namespace web
+
+// Treat Riot descriptions as text, including any unrecognized markup.
+fn clean_desc(raw: str) -> str {
+    let parts = raw.split("<")
+    let out = parts[0].clone()
+    for i in 1..parts.len() {
+        let pair = parts[i].split(">")
+        if pair.len() > 1 {
+            if pair[0].starts_with("br") { out.push(" ") }
+            out.push(pair[1])
+        }
+    }
+    esc(out)
+}
+
+fn refresh(mut d: Data, raw: str, version: str) fails {std.json.Bad} {
+    let root = std.json.Cursor.new(raw)
+    assert root.field("version")?.as_str()? == version
+    let roster = root.field("data")?
+    for i in 0..d.roster.len() {
+        let row = d.roster[i].clone()
+        let id = row[0].clone()
+        let champ = roster.field(id)?
+        assert champ.field("id")?.as_str()? == row[0]
+        let stats = champ.field("stats")?
+        let fields = ["hp","hpregen","attackdamage","attackspeed","attackrange","armor","spellblock","movespeed"]
+        for k in 0..fields.len() {
+            let value = stats.field(fields[k])?.as_f64()?
+            assert value >= 0.0 && value < 10000.0
+            let number = "$value"
+            row[2+k] = if number.ends_with(".0") { number[0..number.len()-2].clone() } else { number.clone() }
+        }
+        let passive = champ.field("passive")?
+        row[10] = esc(passive.field("name")?.as_str()?)
+        row[11] = clean_desc(passive.field("description")?.as_str()?)
+        let spells = champ.field("spells")?
+        for k in 0..4 {
+            let spell = spells.index(k)?
+            let j = 15+k*5
+            row[j] = esc(spell.field("name")?.as_str()?)
+            row[j+1] = clean_desc(spell.field("description")?.as_str()?)
+            row[j+3] = esc(spell.field("cooldownBurn")?.as_str()?).replace("/"," / ")
+            assert !row[j].is_empty() && !row[j+3].is_empty()
+            if version != "16.24.1" {
+                row[j+4] = ""
+                row[j+2] = ""
+                row[12] = ""
+            }
+        }
+        d.roster[i] = move row
+    }
+}
+
+test "remove formatting and escape external text" {
+    assert clean_desc("<b>Slow</b><br>Q & E") == "Slow Q &amp; E"
+}

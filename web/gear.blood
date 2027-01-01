@@ -1,0 +1,171 @@
+namespace web
+
+// Only known Data Dragon perks can be shown with the bundled artwork.
+fn perk(id: str) -> str {
+    match id {
+        "8112" => "Electrocute",
+        "8128" => "Dark Harvest",
+        "9923" => "Hail of Blades",
+        "8126" => "Cheap Shot",
+        "8139" => "Taste of Blood",
+        "8143" => "Sudden Impact",
+        "8137" => "Sixth Sense",
+        "8140" => "Grisly Mementos",
+        "8141" => "Deep Ward",
+        "8135" => "Treasure Hunter",
+        "8105" => "Relentless Hunter",
+        "8106" => "Ultimate Hunter",
+        "8351" => "Glacial Augment",
+        "8360" => "Unsealed Spellbook",
+        "8369" => "First Strike",
+        "8306" => "Hextech Flashtraption",
+        "8304" => "Magical Footwear",
+        "8321" => "Cash Back",
+        "8313" => "Triple Tonic",
+        "8352" => "Time Warp Tonic",
+        "8345" => "Biscuit Delivery",
+        "8347" => "Cosmic Insight",
+        "8410" => "Approach Velocity",
+        "8316" => "Jack Of All Trades",
+        "8005" => "Press the Attack",
+        "8008" => "Lethal Tempo",
+        "8021" => "Fleet Footwork",
+        "8010" => "Conqueror",
+        "9101" => "Absorb Life",
+        "9111" => "Triumph",
+        "8009" => "Presence of Mind",
+        "9104" => "Legend: Alacrity",
+        "9105" => "Legend: Haste",
+        "9103" => "Legend: Bloodline",
+        "8014" => "Coup de Grace",
+        "8017" => "Cut Down",
+        "8299" => "Last Stand",
+        "8437" => "Grasp of the Undying",
+        "8439" => "Aftershock",
+        "8465" => "Guardian",
+        "8446" => "Demolish",
+        "8463" => "Font of Life",
+        "8401" => "Shield Bash",
+        "8429" => "Conditioning",
+        "8444" => "Second Wind",
+        "8473" => "Bone Plating",
+        "8451" => "Overgrowth",
+        "8453" => "Revitalize",
+        "8242" => "Unflinching",
+        "8214" => "Summon Aery",
+        "8229" => "Arcane Comet",
+        "8230" => "Stormraider&#39;s Surge",
+        "8992" => "Deathfire Touch",
+        "8224" => "Axiom Arcanist",
+        "8226" => "Manaflow Band",
+        "8275" => "Nimbus Cloak",
+        "8210" => "Transcendence",
+        "8234" => "Celerity",
+        "8233" => "Absolute Focus",
+        "8237" => "Scorch",
+        "8232" => "Waterwalking",
+        "8236" => "Gathering Storm",
+        "5005" => "Attack Speed",
+        "5001" => "Health Scaling",
+        "5008" => "Adaptive Force",
+        "5011" => "Health",
+        "5010" => "Move Speed",
+        "5007" => "Ability Haste",
+        "5013" => "Tenacity and Slow Resist",
+        _ => ""
+    }
+}
+
+fn first_cell(html: str, title: str) -> str {
+    let section = html.split(">$title<")
+    if section.len() < 2 { return "" }
+    let body = section[1].split("<tbody>")
+    if body.len() < 2 { return "" }
+    body[1].split("</td>")[0].clone()
+}
+
+fn gear_list(cell: str, icons: Map<str,str>, minimum: u64, maximum: u64) -> str {
+    let items = cell.split("<img alt=\"")
+    if items.len() <= minimum || items.len() > maximum+1 { return "" }
+    let result = ""
+    for i in 1..items.len() {
+        let item = items[i].split("\"")[0].replace("&#x27;","&#39;")
+        let .Some(_) = icons.lookup(item) else { return "" }
+        if i > 1 { result.push("|") }
+        result.push(item)
+        if item == "Health Potion" && items[i].contains(">2</div>") { result.push(" ×2") }
+    }
+    result
+}
+
+fn skill_path(cell: str) -> str {
+    let path = ""
+    for chunk in cell.split(">") {
+        let key = chunk.split("<")[0].clone()
+        if ["Q","W","E","R"].to_vec().contains(key) { path.push(key) }
+    }
+    if path.len() < 15 { return "" }
+    path[path.len()-15..path.len()].clone()
+}
+
+fn recommended(html: str, meta: Vec<str>, icons: Map<str,str>) -> Option<Vec<str>> {
+    if !html.contains("rel=\"canonical\" href=\"https://op.gg/lol/champions/${meta[2]}/build/${meta[0]}\"") ||
+        !html.contains("Build Patch ${meta[3]}:") || !html.contains("Ranked Solo/Duo, Emerald+, All Servers") { return .None }
+    let data = html.replace("\\\"","\"").split("\"selectedPerkIds\":[")
+    if data.len() < 2 { return .None }
+    let ids = data[1].split("]")[0].split(",")
+    if ids.len() != 9 { return .None }
+    let runes = ""
+    let stats = ""
+    for i in 0..9 {
+        let name = perk(ids[i])
+        if name.is_empty() { return .None }
+        if i < 6 {
+            if i > 0 { runes.push("|") }
+            runes.push(name)
+        } else {
+            if i > 6 { stats.push("|") }
+            stats.push(name)
+        }
+    }
+    let choices = runes.split("|")
+    let trees = paths()
+    let valid: u64 = 0
+    for tree in trees {
+        if tree[1].split("|").contains(choices[0]) {
+            for j in 1..4 { if tree[j+1].split("|").contains(choices[j]) { valid = valid+1 } }
+        } else {
+            let count: u64 = 0
+            for j in 2..5 {
+                let row = tree[j].split("|")
+                if row.contains(choices[4]) || row.contains(choices[5]) { count = count+1 }
+            }
+            if count == 2 { valid = valid+2 }
+        }
+    }
+    if valid != 5 { return .None }
+    let shards = stats.split("|")
+    if !["Adaptive Force","Attack Speed","Ability Haste"].to_vec().contains(shards[0]) ||
+       !["Adaptive Force","Move Speed","Health Scaling"].to_vec().contains(shards[1]) ||
+       !["Health","Tenacity and Slow Resist","Health Scaling"].to_vec().contains(shards[2]) { return .None }
+    let spells = gear_list(first_cell(html,"Summoner spells"),icons,2,2)
+    let start = gear_list(first_cell(html,"Starter items"),icons,1,4)
+    let boots = gear_list(first_cell(html,"Boots"),icons,1,1)
+    let core = gear_list(first_cell(html,"Core builds"),icons,3,4)
+    let upgrade = ""
+    if meta[0] == "support" {
+        let cell = first_cell(html,"Support items")
+        let parts = cell.split("</strong>")[0].split(">")
+        upgrade = parts[parts.len()-1].replace("&#x27;","&#39;")
+        let .Some(_) = icons.lookup(upgrade) else { return .None }
+    }
+    if spells.is_empty() || start.is_empty() || boots.is_empty() || core.is_empty() { return .None }
+    let order = skill_path(first_cell(html,"Skill order"))
+    .Some([order,runes,stats,spells,start,boots,core,upgrade])
+}
+
+test "skills ignore priority icons before the actual fifteen levels" {
+    assert skill_path(">E<>Q<>W<>E<>Q<>W<>E<>E<>R<>E<>Q<>E<>Q<>R<>Q<>Q<>W<>W<") == "EQWEEREQEQRQQWW"
+    assert skill_path(">Q<>W<").is_empty()
+    assert perk("5008") == "Adaptive Force" && perk("bogus") == ""
+}
