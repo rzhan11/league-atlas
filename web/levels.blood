@@ -1,0 +1,178 @@
+namespace web
+
+fn level_control(role: str) -> str {
+    let out = "<fieldset class=levels><legend>Compare at level</legend><div>"
+    for n in 1..19 {
+        let first = if n == 1 { "checked" } else { "" }
+        out.push("<label><input type=radio name=level-$role value=$n $first><span>$n</span></label>")
+    }
+    out.push("</div><small>Base stats · ≈ before defenses, no items, runes or haste · Ranks estimated after 15</small></fieldset>")
+    out
+}
+
+// Only the two visible cards require layout. Never instantiate a reactive
+// component for every champion, rank or level.
+fn level_css() -> str {
+    let css = ""
+    for n in 1..19 {
+        let sel = ".levels:has(input[value='$n']:checked)+.deck"
+        css.push("$sel .l$n{display:block}$sel :is(dd,.raw)::after{content:attr(data-v$n)}$sel .stathead::after{content:' · Level $n'}")
+        css.push("$sel .path b:nth-child(${n+1}){background:#7975fe;color:white}")
+        if n <= 15 { css.push("$sel .skill b:nth-child(${n+1}){outline:2px solid white}") }
+    }
+    css
+}
+
+fn growth_at(lv: u64) -> f64 {
+    let ups = (lv-1).to_f64()
+    ups*(0.7025+0.0175*ups)
+}
+
+fn stat_value(base: f64, gain: f64, level: u64, precision: f64) -> str {
+    let v = std.f64.round((base+gain*growth_at(level))*precision)/precision
+    let s = "$v"
+    if s.ends_with(".0") { s[0..s.len()-2].clone() } else { s }
+}
+
+fn skill_order(d: Data, role: str, id: str) -> Vec<str> {
+    let order = ""
+    let lane = ""
+    for b in d.builds {
+        if b[1] != id || b[5].is_empty() { continue }
+        if order.is_empty() || b[0] == role {
+            order = b[5].clone()
+            lane = b[0].clone()
+        }
+    }
+    if order.is_empty() { return ["","No standard skill order"] }
+    let label = if role == lane { "Likely order" } else { "${role_title(lane)} order · off-role estimate" }
+    [finish_order(id,order),label]
+}
+
+fn finish_order(id: str, path: str) -> str {
+    let out = path.clone()
+    while out.len() < 18 {
+        if out.len() == 15 && id != "Jayce" && id != "Udyr" { out.push("R"); continue }
+        let best = ""
+        let points: u64 = 0
+        for key in ["Q","W","E","R"] {
+            if key == "R" && id != "Udyr" { continue }
+            let cap = if id == "Udyr" || id == "Jayce" || (id == "Yuumi" && key == "Q") { 6 }
+                else if id == "Yuumi" && key == "W" { 4 } else { 5 }
+            let count = out.split(key).len()-1
+            if count < cap && (best.is_empty() || count > points) {
+                best = key.clone()
+                points = count
+            }
+        }
+        if best.is_empty() { break }
+        out.push(best)
+    }
+    out
+}
+
+fn spell_rank(id: str, path: str, key: str, lv: u64) -> u64 {
+    if id == "Aphelios" {
+        if key == "R" { return if lv >= 16 { 3 } else if lv >= 11 { 2 } else if lv >= 6 { 1 } else { 0 } }
+        return 0
+    }
+    let free = (id == "Yuumi" && key == "W") || key == "R" && ["Karma","Elise","Nidalee","Jayce"].to_vec().contains(id)
+    let end = if lv > path.len() { path.len() } else { lv }
+    let rank = path[0..end].clone().split(key).len()-1
+    if free { rank+1 } else { rank }
+}
+
+// Only evaluate first-hit components whose base and total AD coefficient
+// are explicit. Keep target health, stacks and other conditions symbolic.
+fn raw_hit(d: Data, r: Vec<str>, info: Vec<str>, start: u64, end: u64) -> str {
+    if info[5].is_empty() { return "" }
+    let .Some(g) = d.growth.lookup(r[0]) else { return "" }
+    let flat = std.num.parse_f64(info[5]) ?? 0.0
+    let scale = (std.num.parse_f64(info[6]) ?? 0.0)/100.0
+    let base = std.num.parse_f64(r[4]) ?? 0.0
+    let gain = std.num.parse_f64(g[3]) ?? 0.0
+    let out = "<i class=raw"
+    for lv in start..end {
+        let value = stat_value(flat+scale*base,gain*scale,lv,10.0)
+        out.push(" data-v$lv=' ≈ $value'")
+    }
+    out.push("></i>")
+    out
+}
+
+fn level_parts(text: str, lv: u64) -> str {
+    let parts = text.split("~")
+    let out = ""
+    for i in 0..parts.len() {
+        if i%2 == 0 { out.push(parts[i]) }
+        else {
+            let values = parts[i].split("|")
+            assert values.len() == 18
+            out.push(values[lv-1])
+        }
+    }
+    out
+}
+
+fn rank_lines(d: Data, r: Vec<str>, path: str, key: str, j: u64, full: bool) -> str {
+    let id = r[0].clone()
+    if path.is_empty() && (id != "Aphelios" || key != "R") { if full { return "" }; return "<small>Special leveling · See description</small>" }
+    let out = ""
+    let lv: u64 = 1
+    while lv <= 18 {
+        let rank = spell_rank(id,path,key,lv)
+        let start = lv
+        let sample = d.spells.lookup("$id/$key/$rank")
+        let varies = if sample is .Some(info) { info[4].contains("~") || info[3].contains("~") } else { false }
+        let classes = ""
+        while lv <= 18 && spell_rank(id,path,key,lv) == rank {
+            classes.push(" l$lv")
+            lv += 1
+            if varies { break }
+        }
+        if rank == 0 {
+            if full { continue }
+            out.push("<small class='step locked$classes'>Not learned</small>")
+            continue
+        }
+        let timer = ""
+        let damage = ""
+        let estimate = ""
+        if sample is .Some(info) {
+            estimate = raw_hit(d,r,info,start,lv)
+            timer = level_parts(info[3],start)
+            damage = level_parts(info[4],start)
+        } else {
+            let values = r[j+3].split(" / ")
+            if values.len() == 1 { timer = "${values[0]}s" }
+            else if rank <= values.len() { timer = "${values[rank-1]}s" }
+        }
+        if full {
+            if !damage.is_empty() {
+                let parts = damage.split(" · ")
+                let text = "${parts[0]}$estimate"
+                for i in 1..parts.len() { text.push(" · ${parts[i]}") }
+                out.push("<p class='step damage$classes'>$text</p>")
+            }
+            continue
+        }
+        if !timer.is_empty() { timer = " · $timer" }
+        let brief = if damage.is_empty() { "" } else { "<span>${damage.split(" · ")[0]}$estimate</span>" }
+        out.push("<small class='step$classes'><b>Rank $rank</b>$timer$brief</small>")
+    }
+    out
+}
+
+test "nonlinear growth and level endpoints" {
+    assert stat_value(690.0,98.0,1,1.0) == "690"
+    assert stat_value(690.0,98.0,2,1.0) == "761"
+    assert stat_value(690.0,98.0,18,1.0) == "2356"
+}
+
+test "learned skills and free transformation ranks" {
+    let order = finish_order("Garen","EQWEEREQEQRQQWW")
+    assert spell_rank("Garen",order,"E",1) == 1 && spell_rank("Garen",order,"Q",1) == 0
+    assert spell_rank("Garen",order,"R",5) == 0 && spell_rank("Garen",order,"R",6) == 1
+    assert spell_rank("Garen",order,"E",8) == 4 && spell_rank("Garen",order,"R",18) == 3
+    assert spell_rank("Elise","WQEQQR","R",6) == 2
+}

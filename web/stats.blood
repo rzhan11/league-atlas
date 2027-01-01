@@ -20,12 +20,27 @@ fn gold_cell(d: Data, role: str, own: str, enemy: str, full: bool) -> str {
     "<span class=goldline>Avg. gold @15 <b class='$tone'>${value}g</b><small>ChampionCounter · $patch · $sample</small></span>"
 }
 
-fn stat_block(row: Vec<str>) -> str {
+fn stat_block(d: Data, row: Vec<str>) -> str {
     let titles = ["Health","HP / 5s","Attack dmg","Atk speed","Range","Armor","Magic resist","Move speed"]
     let icons = ["♥","✚","⚔","»","◎","⛨","◆","➤"]
-    let out = "<h4>Level 1 stats</h4><dl class=basegrid>"
+    let out = "<h4 class=stathead>Base stats</h4><dl class=basegrid>"
+    let .Some(g) = d.growth.lookup(row[0]) else { return "" }
+    let fields = [1u64,2,3,4,0,5,6,0]
     for i in 0..8 {
-        out.push("<div><dt><i aria-hidden=true>${icons[i]}</i>${titles[i]}</dt><dd>${row[i+2]}</dd></div>")
+        let base = std.num.parse_f64(row[i+2]) ?? 0.0
+        let rate = std.num.parse_f64(g[fields[i]]) ?? 0.0
+        let gain = if i == 3 { rate*(std.num.parse_f64(g[7]) ?? base)/100.0 } else { rate }
+        let precision = if i == 3 { 1000.0 } else if i == 0 { 1.0 } else { 10.0 }
+        out.push("<div><dt><i aria-hidden=true>${icons[i]}</i>${titles[i]}</dt><dd")
+        if fields[i] == 0 { out.push(" class=fixed>${row[i+2]}") }
+        else {
+            for lv in 1..19 {
+                let value = if lv == 1 { row[i+2].clone() } else { stat_value(base,gain,lv,precision) }
+                out.push(" data-v$lv='$value'")
+            }
+            out.push(">")
+        }
+        out.push("</dd></div>")
     }
     out.push("</dl>")
     out

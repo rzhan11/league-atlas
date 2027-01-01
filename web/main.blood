@@ -20,6 +20,8 @@ fn table(name: str, width: u64) -> Vec<Vec<str>> needs { std.sys.Fs } fails { st
 struct Data {
     roster: Vec<Vec<str>>, builds: Vec<Vec<str>>, rates: Vec<Vec<str>>, tips: Vec<Vec<str>>, plans: Vec<Vec<str>>, pairs: Vec<Vec<str>>,
     icons: Map<str,str>, names: Map<str,str>
+    growth: Map<str,Vec<str>> = Map.new<str,Vec<str>>()
+    spells: Map<str,Vec<str>> = Map.new<str,Vec<str>>()
     gold: Map<str,Vec<str>> = Map.new<str,Vec<str>>()
     shop: Map<str,Vec<str>> = Map.new<str,Vec<str>>()
     late: Map<str,Vec<str>> = Map.new<str,Vec<str>>()
@@ -47,39 +49,30 @@ fn load() -> Data needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } 
         gold.insert("${g[0]}/${g[1]}/${g[2]}",[g[3].clone(),g[4].clone(),g[5].clone(),"16.24","snapshot"])
         gold.insert("${g[0]}/${g[2]}/${g[1]}",["${0-value}",g[4].clone(),g[5].clone(),"16.24","snapshot"])
     }
-    Data { gold: move gold, shop: move shop, late: move late, roster: move roster, icons: move icons, names: move names,
+    let growth = Map.new<str,Vec<str>>()
+    for row in table("growth",8)? { growth.insert(row[0].clone(),row.clone()) }
+    let spells = Map.new<str,Vec<str>>()
+    for row in table("spells",7)? { spells.insert("${row[0]}/${row[1]}/${row[2]}",row.clone()) }
+    Data { growth: move growth, spells: move spells, gold: move gold, shop: move shop, late: move late, roster: move roster, icons: move icons, names: move names,
         builds: table("builds",13)?, rates: table("rates",5)?, tips: table("tips",9)?,
         plans: table("plans",13)?, pairs: table("pairs",3)? }
 }
 
-fn kit(r: Vec<str>) -> str {
+fn kit(d: Data, r: Vec<str>, order: Vec<str>) -> str {
     let keys = ["Passive","Q","W","E","R"]
     let index = std.num.parse_u64(r[35]) ?? 999
     assert index < 173
-    let out = "<h4>Abilities · Base cooldowns</h4><div class=kit>"
+    let out = "<h4>Abilities · Rank &amp; cooldown</h4><div class=kit>"
     for i in 0..5 {
         let j = 10 + i*5
-        out.push("<details><summary><span aria-hidden=true class=art style='background-position:-${(index%8*5+i)*48}px -${index/8*48}px'></span><span class=ability><strong><b>${keys[i]}</b> ${r[j]}</strong>")
+        out.push("<details><summary data-tip='${r[j+1].replace("%i:OnHit% ","")}'><span aria-hidden=true class=art style='background-position:-${(index%8*5+i)*48}px -${index/8*48}px'></span><span class=ability><strong><b>${keys[i]}</b> ${r[j]}</strong>")
         for tag in r[j+2].split("|") {
             if tag.len() > 1 { out.push("<em class='${tag[0..1]}'>${tag[1..tag.len()]}</em>") }
         }
 
-        if i > 0 {
-            let timer = if r[j+2].is_empty() { "Data Dragon timer · ${r[j+3]} s" } else { match (r[0],i) {
-                ("Gangplank",3) => "Recharge · 17 / 16 / 15 / 14 / 13 s",
-                ("Teemo",4) => "Recharge · 35 / 30 / 25 s",
-                ("Rumble",3) => "Recharge · 6 s",
-                ("Singed",1) => "Toggle · 1 s",
-                ("TahmKench",4) => "Cooldown · 120 / 100 / 80 s",
-                _ => "Data Dragon timer · ${r[j+3]} s"
-            } }
-            out.push("<small>${timer.replace("Data Dragon timer · ","")}</small>")
-        }
+        if i > 0 { out.push(rank_lines(d,r,order[0],keys[i],j,false)) }
         out.push("</span></summary><p>${r[j+1].replace("%i:OnHit% ","")}</p>")
-        if i > 0 {
-            if !r[j+4].is_empty() { let value = r[j+4].replace("@morde","level bonus").replace("@hammer","stance bonus").replace("@slam","level-based damage").replace("@shen","level bonus").replace("@tahm","level bonus")
-                out.push("<p class=damage>$value</p>") }
-        }
+        if i > 0 { out.push(rank_lines(d,r,order[0],keys[i],j,true)) }
         out.push("</details>")
     }
     out.push("</div>")
@@ -89,8 +82,15 @@ fn kit(r: Vec<str>) -> str {
 fn profile(d: Data, role: str, r: Vec<str>) -> str {
     let id = r[0].clone()
     let out = "<div class=name><span class='portrait pic$id'></span><h2>${r[1]}</h2></div>"
-    out.push(stat_block(r))
-    out.push(kit(r))
+    let order = skill_order(d,role,id)
+    out.push(stat_block(d,r))
+    out.push("<div class=path><small>${order[1]}</small>")
+    for i in 0..order[0].len() {
+        let k = order[0][i..i+1].clone()
+        out.push("<b class='skill$k' title='Level ${i+1}'>$k</b>")
+    }
+    out.push("</div>")
+    out.push(kit(d,r,order))
     let build = "<p>No build recorded for this role.</p>"
     for b in d.builds {
         if b[0] == role && b[1] == id { build = setup(d,b,r) }
@@ -160,6 +160,7 @@ fn pair(d: Data, role: str, home: str, away: str, tables: str) -> str {
     }
     out.push("</div>")
     if primary { out.push(shop_plan(d,role)) }
+    out.push(level_control(role))
     // A role has just one card per champion. Place it under whichever pick
     // is active. A mirror pick spans both columns without overlapping cards.
     out.push("<div class='grid deck'>")
@@ -177,7 +178,7 @@ fn selection(key: str) -> str {
 
 fn page(version: str, d: Data, role: str, home: str, away: str, style: str) -> str {
     let tables = counters(d,role)
-    let out = "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>League Atlas · $role</title><style>$style${tables.css}"
+    let out = "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>League Atlas · $role</title><style>$style${level_css()}${tables.css}"
     for r in d.roster {
         out.push(threat_css(r[0],r[1]))
         for slot in ["a","b"] {
@@ -216,7 +217,7 @@ fn page(version: str, d: Data, role: str, home: str, away: str, style: str) -> s
         else { out.push(pair(d,"adc","Jhin","Kaisa","")) }
         out.push("</details>")
     }
-    out.push("</main>${item_notes(d)}<footer><a href='https://op.gg/lol/champions'>OP.GG</a> · Global Emerald+ ranked solo/duo · <i class=fresh></i> Refreshed counter data. Unmarked rates use the 16.24 snapshot. Builds show their own source dates. <a href='https://www.championcounter.com/'>ChampionCounter</a> · GD15 is the average gold lead at 15 minutes for the listed champion. See the matchup for its patch. Samples differ from win rates. A dash means no qualifying matchup.<p>League Atlas isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p></footer></html>")
+    out.push("</main>${item_notes(d)}<footer><a href='https://wiki.leagueoflegends.com/'>League Wiki</a> · Growth, timers and damage · 16.24 · Approximate values apply only to the displayed effect and exclude passive bonuses · <a href='https://op.gg/lol/champions'>OP.GG</a> · Global Emerald+ ranked solo/duo · <i class=fresh></i> Refreshed counter data. Unmarked rates use the 16.24 snapshot. Builds show their own source dates. <a href='https://www.championcounter.com/'>ChampionCounter</a> · GD15 is the average gold lead at 15 minutes for the listed champion. See the matchup for its patch. Samples differ from win rates. A dash means no qualifying matchup.<p>League Atlas isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p></footer></html>")
     out
 }
 
@@ -227,6 +228,7 @@ pub fn main() needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError, std.Mal
     if !input.is_empty() {
         assert input.len() == 2 || input.len() == 3
         version = esc(input[0])
+        if version != "16.24.1" { d.spells = Map.new<str,Vec<str>>() }
         refresh(mut d,std.sys.Fs.read_text(input[1])?,version)?
         if input.len() == 3 { update_rates(mut d,std.sys.Fs.read_text(input[2])?)? }
     }

@@ -67,7 +67,7 @@ fn skill_grid(r: Vec<str>, order: str) -> str {
     for i in 0..4 {
         let k = keys[i].clone()
         let name = r[15+i*5].clone()
-        out.push("<div role=row class='skill skill$k'><div role=rowheader title='$k · $name'><span class=art style='background-position:-${(idx%8*5+i+1)*48}px -${idx/8*48}px'></span>$k</div>")
+        out.push("<div role=row class='skill skill$k'><div role=rowheader tabindex=0 data-tip='$k · $name — ${r[16+i*5]}'><span class=art style='background-position:-${(idx%8*5+i+1)*48}px -${idx/8*48}px'></span>$k</div>")
         for j in 0..order.len() {
             if order[j..j+1] == k {
                 out.push("<b role=cell title='Level ${j+1} · $name'>${j+1}</b>")

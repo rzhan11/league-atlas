@@ -303,3 +303,35 @@ nav a{flex-direction:column;gap:4px;font-size:.73rem;padding:.4rem 0}
  .basegrid dt{font-size:.63rem}
  .basegrid i{margin-right:.16rem}
 }
+
+.primary:not(:has(>.choices>:target)) .levels{display:none}
+.levels{min-width:0;position:sticky;top:.25rem;z-index:3;margin:1.2rem 0 .72rem;padding:.65rem .9rem;border-radius:.75rem;border:1px solid #3b3962;background:#191932;box-shadow:0 5px 10px #0e0d2040}
+.levels legend{background:#191932;border-radius:.36rem;padding:0 .45rem;font-weight:700}
+.levels>div{display:grid;grid-template-columns:repeat(18,1fr);gap:4px}
+.levels label{position:relative;letter-spacing:normal;cursor:pointer;margin:0}
+.levels input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.levels span{display:block;text-align:center;font-weight:700;font-size:.9rem;border-radius:.33rem;background:#252543;padding:.4rem 0;color:#c4c5e9}
+.levels label:nth-child(-n+8) span{background:#30305c;color:#e3e2ff}
+.levels label:hover span{background:#424172}
+.levels label input:checked+span{background:#645fef;color:white}
+.levels input:focus-visible+span{outline:2px solid var(--aqua)}
+.levels small{display:block;margin-top:.4rem;font-size:.72rem}
+.path{display:grid;grid-template-columns:repeat(18,1fr);gap:2px}
+.path small{grid-column:1/-1;margin-bottom:.18rem}
+.path b{background:#111128;color:var(--skill,#6cbcf5);font-size:clamp(.58rem,3cqw,.76rem);text-align:center;border-radius:3px;padding:3px 0}
+.kit .step{display:none;font-variant-numeric:tabular-nums}
+.step b{color:var(--aqua)}
+.step span{display:block;color:#f6d6b1;font-weight:500}
+.kit .locked{color:#9c9dbd;font-weight:400}
+.kit details[open] .step span{display:none}
+.kit summary,.skill{position:relative}
+[data-tip]::before{content:attr(data-tip);position:absolute;bottom:calc(100% + .45rem);left:0;right:0;z-index:5;padding:.75rem .85rem;border:1px solid #555484;border-radius:.6rem;box-shadow:0 5px 18px #06061390;background:#101028;color:#f3f4ff;line-height:1.45;font-size:.85rem;font-weight:450;pointer-events:none;display:none}
+@media(hover:hover){.kit details:not([open]) summary:hover::before,.skill [data-tip]:hover::before{display:block}}
+.kit details:not([open]) summary:focus-visible::before,.skill [data-tip]:focus-visible::before{display:block}
+@media(max-width:740px){
+ .levels{padding:.38rem .5rem}
+ .levels>div{grid-template-columns:repeat(9,1fr)}
+ .levels small{font-size:.66rem}
+ .levels legend{font-size:.82rem}
+}
+.raw{font-style:normal;font-weight:750;color:#82e7d6;font-variant-numeric:tabular-nums}
