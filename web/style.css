@@ -136,10 +136,8 @@ nav a{flex-direction:column;gap:4px;font-size:.73rem;padding:.4rem 0}
 .personal button:hover,.personal button:focus-visible{background:#5954e9;color:white}
 .personal>.panelhead{padding-block:.8rem}
 .personal h3 small{padding-left:.4rem}
-.personal .scroll{display:flex;flex-direction:column}
-.member{display:contents}
-.member>*{flex:none}
-.unsampled,.unavailable,.member>.result:has(.unavailable){order:2000}
+.tables .scroll{display:flex;flex-direction:column}
+.member,.matchrow{position:relative;flex:none}
 .unavailable,.personal .empty{padding:1rem;text-align:center;color:#abaaca}
 .personal .pickrow>span:first-child{color:#a9acff}
 #editor{background:#191932;color:white;border:1px solid #464570;border-radius:14px;width:min(570px,94vw);padding:1rem;max-height:90dvh;box-shadow:0 15px 50px #070617aa}
@@ -154,3 +152,20 @@ nav a{flex-direction:column;gap:4px;font-size:.73rem;padding:.4rem 0}
 .options p{grid-column:1/-1;text-align:center}
 .options:has(label:not([style*="display: none"])) p{display:none}
 @media(max-width:490px){.options{grid-template-columns:1fr}}
+:is(.member,.matchrow)>input{appearance:none;position:absolute;top:7px;left:12px;display:grid;place-items:center;margin:0;width:38px;height:38px;border-radius:8px;cursor:pointer;color:#a9acff;font:600 1.35rem system-ui}
+:is(.member,.matchrow)>input:hover{background:#353361}
+.star::before{content:"☆"}
+.star:checked::before{content:"★";color:#ffd477}
+.add::before{content:"+";background:#353361;border-radius:7px;width:27px;text-align:center;line-height:27px}
+.add:checked::before{content:"✓";color:#68eac8;background:#224445;font-size:1rem}
+.matchrow .add{left:auto;right:6px}
+.rankings .pickrow::after{content:""}
+.rankings :is(.columns,.pickrow){padding-right:2rem}
+.personal .columns,.personal .pickrow{grid-template-columns:2.5rem minmax(0,1fr) 20% 20% .9rem}
+.tables:has(.personal[x-cloak]) .add{display:none}
+@media(max-width:680px){
+:is(.member,.matchrow)>input{left:1px}
+.matchrow .add{right:0}
+.personal :is(.columns,.pickrow){grid-template-columns:2rem minmax(0,1fr) 19% 19% .55rem}
+.rankings :is(.columns,.pickrow){padding-right:1.8rem}
+}

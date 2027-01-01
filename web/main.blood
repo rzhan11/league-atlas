@@ -108,7 +108,8 @@ fn profile(d: Data, role: str, r: Vec<str>) -> str {
     out
 }
 
-fn pair(d: Data, role: str, home: str, away: str, primary: bool) -> str {
+fn pair(d: Data, role: str, home: str, away: str, tables: str) -> str {
+    let primary = !tables.is_empty()
     let kind = if primary { "primary" } else { "duo" }
     let out = "<section class='$kind'><div class=choices>"
     if primary {
@@ -128,7 +129,7 @@ fn pair(d: Data, role: str, home: str, away: str, primary: bool) -> str {
             }
         }
         out.push("<small class=nostats>No role stats for this champion</small></div>")
-        out.push(counters(d,role))
+        out.push(tables)
     }
     out.push("<div class=rate>")
     for a in d.roster {
@@ -161,13 +162,18 @@ fn pair(d: Data, role: str, home: str, away: str, primary: bool) -> str {
     out
 }
 
+fn selection(key: str) -> str {
+    let owner = if key.starts_with("a") { ".choices:not(:has(>.quick:target))" } else { ".choices" }
+    "$owner:has(>.pick>.combobox[data-combobox-initialized]>input[value='$key'],>.pick>.combobox:not([data-combobox-initialized])+select>option[value='$key']:checked)+.match"
+}
+
 fn page(d: Data, role: str, home: str, away: str, style: str) -> str {
-    let out = "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>League Atlas · $role</title><style>$style"
+    let tables = counters(d,role)
+    let out = "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>League Atlas · $role</title><style>$style${tables.css}"
     for r in d.roster {
         for slot in ["a","b"] {
             let key = "$slot${r[0]}"
-            let owner = if slot == "a" { ".choices:not(:has(>.quick:target))" } else { ".choices" }
-            let selected = "$owner:has(>.pick>.combobox[data-combobox-initialized]>input[value='$key'],>.pick>.combobox:not([data-combobox-initialized])+select>option[value='$key']:checked)+.match"
+            let selected = selection(key)
             if slot == "a" {
                 out.push(".choices:has(>#vs-${r[0]}:target)+.match .$key{display:block;grid-column-start:1}")
             }
@@ -187,7 +193,7 @@ fn page(d: Data, role: str, home: str, away: str, style: str) -> str {
         out.push("<a class='$active' href='$url.html'>${role_icon(r)}${role_title(r)}</a>")
     }
     out.push("</nav><main class='$role'><div class=title><h1>${role_title(role)} matchups</h1><small>Patch 16.24 · Emerald+ · Global</small></div>")
-    out.push(pair(d,role,home,away,true))
+    out.push(pair(d,role,home,away,tables.html))
     for t in d.tips {
         if t[0] == role {
             out.push("<details><summary>First eight levels · $role</summary>")
@@ -197,8 +203,8 @@ fn page(d: Data, role: str, home: str, away: str, style: str) -> str {
     }
     if role == "adc" || role == "support" {
         out.push("<details class=partners open><summary>Duo partners · ${if role == "adc" { "Support" } else { "ADC" }}</summary><small>Each pair shows a separate role win rate. Exact 2v2 data is unavailable.</small>")
-        if role == "adc" { out.push(pair(d,"support","Lux","Morgana",false)) }
-        else { out.push(pair(d,"adc","Jhin","Kaisa",false)) }
+        if role == "adc" { out.push(pair(d,"support","Lux","Morgana","")) }
+        else { out.push(pair(d,"adc","Jhin","Kaisa","")) }
         out.push("</details>")
     }
     out.push("</main><footer>OP.GG · Patch 16.24 · Global Emerald+ ranked solo/duo · Game win rates.<p>League Atlas isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p></footer></html>")
