@@ -40,7 +40,8 @@ jobs:
           (cd web && blood run)
           (cd lab && blood run) > public/lab.html
           cp site/dist/{abilities.webp,shard*.png,riot.txt} public/
-          for page in index jungle mid adc support lab; do test -s "public/$page.html"; done
+          cp site/dist/{Garen,Pantheon,Mordekaiser,Warwick,Sion,Darius,DrMundo}.png public/
+          for page in index jungle mid adc support draft lab; do test -s "public/$page.html"; done
           if grep -Eiq '<[[:space:]]*(script|iframe|object|embed)|[[:space:]]on[a-z]+[[:space:]]*=|javascript:' public/*.html; then exit 1; fi
           printf '%s' "$GITHUB_SHA" > public/revision.txt
       - name: Package verified Basecoat search dependency
@@ -54,7 +55,7 @@ jobs:
           cp package/LICENSE.md public/basecoat-license.txt
           echo 'c6573a6d29919359dd780b6ced9100ec391204433d8eda6a1316fd07e5565dcc  public/picker.min.js' | sha256sum -c -
           tag='<script defer src="picker.min.js" integrity="sha384-dh5oMNoeHtRZOg9ROwhS2zsjB5ZIsH6+3V02PxGl4KKdPnf3PmBPtRQB9QkEnnJ6"></script>'
-          for page in public/{index,adc,jungle,mid,support}.html; do
+          for page in public/{index,adc,jungle,mid,support,draft}.html; do
             sed -i "s|</style>|</style>$tag|" "$page"
             grep -Fq "$tag" "$page"
             grep -Fq 'role=combobox' "$page"

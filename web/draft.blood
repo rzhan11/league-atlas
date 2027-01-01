@@ -1,0 +1,113 @@
+namespace web
+
+fn pool() -> Vec<str> {
+    ["Garen","Pantheon","Mordekaiser","Warwick","Sion","Darius","DrMundo"]
+}
+
+struct Choice {
+    id: str
+    rate: str = "—"
+    games: u64 = 0
+}
+
+fn ranked(rates: Vec<Vec<str>>, enemy: str) -> Vec<Choice> {
+    let rows = Vec.new<Choice>()
+    for id in pool() {
+        if id == enemy { continue }
+        let pick = Choice { id: id.clone() }
+        for r in rates {
+            if r[0] == "top" && r[1] == id && r[2] == enemy {
+                pick.rate = r[3].clone()
+                pick.games = std.num.parse_u64(r[4]) ?? 0
+                assert pick.games > 0
+                break
+            }
+        }
+        rows.push(move pick)
+    }
+    rows.sort_by { a,b =>
+        let left = std.num.parse_f64(a.rate) ?? -1.0
+        let right = std.num.parse_f64(b.rate) ?? -1.0
+        if a.games >= 100 && b.games < 100 { .Less }
+        else if b.games >= 100 && a.games < 100 { .Greater }
+        else if left == right { b.games.cmp(a.games) }
+        else { right.cmp(left) }
+    }
+    rows
+}
+
+fn draft_rows(d: Data, rows: Vec<Choice>) -> str {
+    let out = "<div class='pickrow captions'><span>Pick</span><span>Win rate</span><span>Games</span></div>"
+    for i in 0..rows.len() {
+        let p = rows[i].clone()
+        let id = p.id.clone()
+        let name = d.names.get(id) ?? id.clone()
+        let badge = if id == "Garen" || id == "Pantheon" || id == "Mordekaiser" { "<small>Main</small>" } else { "" }
+        let num = if p.games >= 100 { "${i+1}" } else { "·" }
+        let wr = if p.games > 0 { "${p.rate}%" } else { "—" }
+        let n = if p.games > 0 { "${p.games}" } else { "—" }
+        let best = if i == 0 && p.games >= 100 { " best" } else { "" }
+        let warning = if p.games > 0 && p.games < 100 { "<small>Low sample</small>" } else { "" }
+        out.push("<button class='pickrow$best' popovertarget='guide-$id'><span class=who><span>$num</span><img width=36 height=36 loading=lazy alt='' src='$id.png'><span>$name$badge</span></span><span>$wr</span><span>$n$warning</span><span aria-hidden=true>›</span></button>")
+    }
+    out
+}
+
+fn draft(d: Data) -> str {
+    // Limit ranking work to the pool. Ignore the reverse view of the same matchup.
+    let ids = pool()
+    let rates = Vec.new<Vec<str>>()
+    let known = Set.new<str>()
+    for r in d.rates {
+        if r[0] == "top" && ids.contains(r[1]) {
+            known.insert(r[2].clone())
+            rates.push(r.clone())
+        }
+    }
+    let out = "<main class=draft><h2>Top draft</h2><div class=choices>"
+    out.push(picker(d.roster,"draft","b","Enemy top","Darius"))
+    out.push("</div><div class=match><div aria-live=polite>")
+    for e in d.roster {
+        let enemy = e[0].clone()
+        if !known.contains(enemy) { continue }
+        let rows = ranked(rates,enemy)
+        out.push("<div class='hidden b$enemy'><h3>Your pool vs ${e[1]}</h3>")
+        out.push(draft_rows(d,rows))
+        out.push("</div>")
+    }
+    let missing = "hidden"
+    for e in d.roster {
+        if !known.contains(e[0]) { missing.push(" b${e[0]}") }
+    }
+    out.push("<div class='$missing'><h3>No top matchup sample</h3><p>Unranked · Select a champion to read their guide.</p>")
+    out.push(draft_rows(d,ranked(rates,"")))
+    out.push("</div></div><p><small>Game win rate · Ranked at 100+ games. Select a pick for its build and level-by-level plan.</small></p>")
+    for r in d.roster {
+        let id = r[0].clone()
+        if !ids.contains(id) { continue }
+        out.push("<article popover id='guide-$id' class=guide><button class=close aria-label='Close guide' popovertarget='guide-$id' popovertargetaction=hide>×</button>")
+        for note in d.pairs {
+            if note[0] == id {
+                let enemy = d.names.get(note[1]) ?? note[1].clone()
+                out.push("<p class='hidden b${note[1]}'><b>${r[1]} vs $enemy</b><br>${note[2]}</p>")
+            }
+        }
+        out.push(profile(d,"top",r))
+        out.push("</article>")
+    }
+    out.push("</div></main>")
+    out
+}
+
+test "draft uses top results from your side and separates tiny samples" {
+    let rates: Vec<Vec<str>> = [
+        ["top","Garen","Jax","54.7","11712"],["top","Jax","Garen","99","500"],
+        ["mid","Sion","Jax","90","500"],["top","Warwick","Jax","80","9"],
+        ["top","Pantheon","Jax","53.11","3826"]
+    ]
+    let rows = ranked(rates,"Jax")
+    assert rows.len() == 7
+    assert rows[0].id == "Garen" && rows[1].id == "Pantheon"
+    assert rows[2].id == "Warwick" && rows[3].games == 0
+    assert ranked(rates,"Garen").len() == 6
+}

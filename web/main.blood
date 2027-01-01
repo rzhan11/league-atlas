@@ -162,14 +162,19 @@ fn page(d: Data, role: str, home: str, away: str, style: str) -> str {
     let out = "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>League Atlas · $role</title><style>$style"
     for r in d.roster {
         for slot in ["a","b"] {
+            if role == "draft" && (slot == "a") { continue }
             let key = "$slot${r[0]}"
             let selected = ".choices:has(>.pick>.combobox[data-combobox-initialized]>input[value='$key'],>.pick>.combobox:not([data-combobox-initialized])+select>option[value='$key']:checked)+.match"
+            if role == "draft" {
+                out.push("$selected .$key{display:block}")
+                continue
+            }
             let column = if slot == "a" { "grid-column-start:1" } else { "grid-column-end:3" }
             if slot == "b" { out.push("$selected .measured.$key ~ small{display:none}") }
             out.push("$selected .$key{display:block;$column}")
         }
     }
-    out.push("</style><header><h1>League <b>Atlas</b></h1><a href='lab.html'>Early game lab ↗</a></header><nav>")
+    out.push("</style><header><h1>League <b>Atlas</b></h1><div class=tools><a href='draft.html'>Top draft</a><a href='lab.html'>Early game lab ↗</a></div></header><nav>")
     for r in ["top","jungle","mid","adc","support"] {
         let url = if r == "top" { "index" } else { r.clone() }
         let active = if role == r { "active" } else { "" }
@@ -183,7 +188,7 @@ fn page(d: Data, role: str, home: str, away: str, style: str) -> str {
             out.push("</details>")
         }
     }
-    out.push(pair(d,role,home,away))
+    if role == "draft" { out.push(draft(d)) } else { out.push(pair(d,role,home,away)) }
     if role == "adc" || role == "support" {
         out.push("<h2>Duo partners</h2><p>Separate role win rates. Exact 2v2 —</p>")
         if role == "adc" { out.push(pair(d,"support","Lux","Morgana")) }
@@ -197,6 +202,7 @@ pub fn main() needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let d = load()?
     let style = std.sys.Fs.read_text("style.css")?
     std.sys.Fs.make_dir_all("../public")?
+    std.sys.write_text("../public/draft.html",page(d,"draft","","",style))?
     for args in [["top","Garen","Darius","index"],["jungle","Warwick","LeeSin","jungle"],["mid","Ahri","Yasuo","mid"],["adc","Jhin","Kaisa","adc"],["support","Lux","Morgana","support"]] {
         std.sys.write_text("../public/${args[3]}.html",page(d,args[0],args[1],args[2],style))?
     }

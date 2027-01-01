@@ -60,3 +60,30 @@ footer{margin:2rem 0;font-size:.85rem}
 .deck article{grid-row:1;min-width:0}
 .measured{font-weight:650;color:var(--aqua)}
 .row{font-size:.9rem;color:#bdcce0}
+.tools{display:flex;align-items:center;gap:1.3rem}
+.tools a:first-child{border:1px solid #715f44;color:var(--gold);padding:.4rem .8rem;border-radius:.55rem}
+.tools a:first-child:hover{background:#372d20}
+.draft{max-width:700px;margin:1.5rem auto}
+.draft .choices{margin:1rem 0 1.4rem}
+.draft h3{margin:0 0 .6rem}
+.pickrow{display:grid;width:100%;grid-template-columns:minmax(0,1fr) 18% 18% 1rem;gap:.55rem;align-items:center;text-align:right;padding:.65rem 1rem;font:inherit;color:inherit}
+.pickrow>:first-child{text-align:left}
+.captions{font-size:.8rem;color:#9eb6ce;padding-block:.25rem}
+button.pickrow{border-radius:.7rem;border:1px solid var(--line);background:#111c2c;margin:.38rem 0;cursor:pointer;font-variant-numeric:tabular-nums}
+.pickrow.best{background:#103036;border-color:#367d79}
+.pickrow>:nth-child(2){font-weight:650}
+.pickrow.best>:nth-child(2){color:var(--aqua)}
+.pickrow>:nth-child(4){font-size:1.4rem;color:var(--gold)}
+.pickrow small{display:block;font-size:.7rem;line-height:1.2;color:var(--gold)}
+.who{display:flex;align-items:center;gap:.8rem;font-weight:650}
+.who>:first-child{color:#96acc4;width:.8rem;font-weight:400}
+button.pickrow:is(:hover,:focus-visible){border-color:var(--gold)}
+.guide{position:fixed;max-width:min(94vw,580px);max-height:85dvh;overflow:auto;overscroll-behavior:contain;color:inherit}
+.guide::backdrop{background:#050914c9}
+.guide .close{float:right;position:sticky;top:0;border:1px solid #475973;border-radius:50%;height:36px;width:36px;cursor:pointer;background:#162539;color:white;font-size:1.4rem}
+@media(max-width:600px){
+ .tools{gap:.7rem;font-size:.85rem}.tools a:first-child{padding:.35rem .5rem}
+ header{flex-wrap:wrap;gap:.65rem}
+ .pickrow{padding:.65rem .4rem;gap:.25rem;grid-template-columns:minmax(0,1fr) 18% 20% .65rem}
+ .who{gap:.4rem;font-size:.86rem}.who img{width:28px;height:28px}
+}
