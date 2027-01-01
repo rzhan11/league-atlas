@@ -113,10 +113,8 @@ fn pair(d: Data, role: str, home: str, away: str, primary: bool) -> str {
     let out = "<section class='$kind'><div class=choices>"
     if primary {
         out.push("<span id=build></span><div class=tabs><a href='#counters'>Counters</a><a href='#build'>Build &amp; Runes</a></div>")
-        for b in d.builds {
-            if b[0] == role {
-                out.push("<a class='quick pic${b[1]}' id='vs-${b[1]}' href='#build'>${d.names.get(b[1]) ?? b[1].clone()}<small>Change</small></a>")
-            }
+        for r in d.roster {
+            out.push("<a class='quick pic${r[0]}' id='vs-${r[0]}' href='#build'>${r[1]}<small>Change</small></a>")
         }
     }
     out.push(picker(d.roster,role,"a","Your pick",home))
@@ -174,7 +172,7 @@ fn page(d: Data, role: str, home: str, away: str, style: str) -> str {
                 out.push(".choices:has(>#vs-${r[0]}:target)+.match .$key{display:block;grid-column-start:1}")
             }
             let column = if slot == "a" { "grid-column-start:1" } else { "grid-column-end:3" }
-            if slot == "b" { out.push("$selected :is(.measured,.summary>div).$key ~ small{display:none}") }
+            if slot == "b" { out.push("$selected :is(.measured,.summary>div,.result).$key ~ :is(small,.unsampled){display:none}") }
             out.push("$selected .$key{display:block;$column}")
         }
     }

@@ -4,47 +4,19 @@ fn pool() -> Vec<str> {
     ["Garen","Pantheon","Mordekaiser","Warwick","Sion","Darius","DrMundo"]
 }
 
-struct Choice {
-    id: str
-    rate: str = "—"
-    games: u64 = 0
-}
-
-fn ranked(rates: Vec<Vec<str>>, enemy: str) -> Vec<Choice> {
-    let rows = Vec.new<Choice>()
-    for id in pool() {
-        if id == enemy { continue }
-        let pick = Choice { id: id.clone() }
-        for r in rates {
-            if r[0] == "top" && r[1] == id && r[2] == enemy {
-                pick.rate = r[3].clone()
-                pick.games = std.num.parse_u64(r[4]) ?? 0
-                assert pick.games > 0
-                break
-            }
-        }
-        rows.push(move pick)
-    }
-    rows.sort_by { a,b =>
-        let left = std.num.parse_f64(a.rate) ?? -1.0
-        let right = std.num.parse_f64(b.rate) ?? -1.0
-        if a.games >= 100 && b.games < 100 { .Less }
-        else if b.games >= 100 && a.games < 100 { .Greater }
-        else if left == right { b.games.cmp(a.games) }
-        else { right.cmp(left) }
-    }
-    rows
-}
-
 fn heading(label: str, info: str) -> str {
-    "<div class=panel><div class=panelhead><h3>$label</h3><small>$info</small></div><div class=columns><span>#</span><span>Champion</span><span>Win rate</span><span>Games</span></div><div class=scroll>"
+    "<div class=panel><div class=panelhead><h3>$label</h3><small>$info</small></div>${columns()}"
+}
+
+fn columns() -> str {
+    "<div class=columns><span>#</span><span>Champion</span><span>Win rate</span><span>Games</span></div><div class=scroll>"
 }
 
 fn choice_link(d: Data, id: str, pos: u64, rate: str, n: u64, personal: bool) -> str {
     let name = d.names.get(id) ?? id.clone()
     let main = personal && (id == "Garen" || id == "Pantheon" || id == "Mordekaiser")
     let badge = if main { "<small>Main</small>" } else { "" }
-    let num = if n >= 100 { "$pos" } else { "·" }
+    let num = if pos == 0 { "★" } else if n >= 100 { "$pos" } else { "·" }
     let wr = if n > 0 { "$rate%" } else { "—" }
     let games = if n > 0 { "$n" } else { "—" }
     let tone = if n < 100 { "few" } else if (std.num.parse_f64(rate) ?? 0.0) >= 50.0 { "up" } else { "down" }
@@ -52,26 +24,49 @@ fn choice_link(d: Data, id: str, pos: u64, rate: str, n: u64, personal: bool) ->
     "<a href='#vs-$id' class='pickrow $tone'><span>$num</span><span class='who pic$id'>$name$badge</span><b>$wr</b><span>$games$warning</span></a>"
 }
 
-fn personal_table(d: Data, rows: Vec<Choice>) -> str {
-    let out = heading("My pool","Top")
-    for i in 0..rows.len() {
-        let p = rows[i].clone()
-        out.push(choice_link(d,p.id,i+1,p.rate,p.games,true))
+fn defaults(role: str) -> str {
+    if role != "top" { return "[]" }
+    let ids = "["
+    for id in pool() { ids.push("'$id',") }
+    ids.push("]")
+    ids
+}
+
+// Persist only the lane's champion IDs. All matchup data and ordering are generated here.
+fn personal_table(d: Data, role: str, results: Map<str,str>) -> str {
+    let lane = role_title(role)
+    let out = "<div class='panel personal' x-cloak x-data=\"{ picks: &#36;persist(${defaults(role)}).as('league-atlas.pool.v1.$role'), query: '' }\">"
+    out.push("<div class=panelhead><h3>My pool <small x-text='picks.length'></small></h3><button popovertarget=editor>Edit pool</button></div>")
+    out.push("<div id=editor popover aria-label='$lane champion pool'><div class=panelhead><h3>$lane pool <small x-text='picks.length'></small></h3><button popovertarget=editor popovertargetaction=hide>Done</button></div>")
+    out.push("<input type=search autofocus placeholder='Search champions…' aria-label='Search champions' x-model=query>")
+    out.push("<div class=options>")
+    for r in d.roster {
+        let id = r[0].clone()
+        let name = r[1].clone()
+        let words = keywords(id,name)
+        out.push("<label data-search='$name $words' x-show='&#36;el.dataset.search.toLowerCase().includes(query.trim().toLowerCase())'><input type=checkbox value='$id' x-model=picks><span class='who pic$id'>$name</span></label>")
     }
-    out.push("</div></div>")
+    out.push("<p>No champions found</p></div><small>Changes save automatically in this browser.</small></div>")
+    out.push("<div class=empty x-show='!picks.length'><button popovertarget=editor>Choose your $lane champions</button></div>")
+    out.push("<div x-show='picks.length'>${columns()}")
+    for r in d.roster {
+        let id = r[0].clone()
+        let rows = results.get(id) ?? ""
+        let fallback = choice_link(d,id,0,"",0,role == "top")
+        out.push("<div class=member x-show=\"picks.includes('$id')\">$rows<div class='result hidden b$id'><div class=unavailable>${r[1]} is the enemy pick</div></div><div class=unsampled>$fallback</div></div>")
+    }
+    out.push("</div></div></div>")
     out
 }
 
 // Use each candidate's own counter table. Never invert or combine opposing samples.
 fn counters(d: Data, role: str) -> str {
     let out = "<div class=rankings>"
-    let ids = pool()
-    let personal = Vec.new<Vec<str>>()
+    let personal = Map.new<str,str>()
     let groups = Map.new<str,Vec<Vec<str>>>()
     for row in d.rates {
         if row[0] != role { continue }
-        if role == "top" && ids.contains(row[1]) { personal.push(row.clone()) }
-        if (std.num.parse_u64(row[4]) ?? 0) < 100 { continue }
+
         let group = groups.remove(row[2]) ?? Vec.new<Vec<str>>()
         group.push(row.clone())
         groups.insert(row[2].clone(),move group)
@@ -80,6 +75,8 @@ fn counters(d: Data, role: str) -> str {
     for e in d.roster {
         let enemy = e[0].clone()
         let picks = groups.remove(enemy) ?? Vec.new<Vec<str>>()
+        let eligible: u64 = 0
+        for p in picks { if (std.num.parse_u64(p[4]) ?? 0) >= 100 { eligible = eligible + 1 } }
         if picks.is_empty() {
             missing.push(" b$enemy")
             continue
@@ -90,30 +87,47 @@ fn counters(d: Data, role: str) -> str {
             if a == b { (std.num.parse_u64(y[4]) ?? 0).cmp(std.num.parse_u64(x[4]) ?? 0) }
             else { b.cmp(a) }
         }
-        out.push("<div class='hidden b$enemy'><div class=tables>")
-        if role == "top" { out.push(personal_table(d,ranked(personal,enemy))) }
-        out.push(heading("Best picks vs ${e[1]}","100+ games"))
+        if eligible > 0 {
+            out.push("<div class='hidden b$enemy'>")
+            out.push(heading("Best picks vs ${e[1]}","100+ games"))
+        } else { missing.push(" b$enemy") }
+        let rank: u64 = 0
         for i in 0..picks.len() {
             let p = picks[i].clone()
-            out.push(choice_link(d,p[1],i+1,p[3],std.num.parse_u64(p[4]) ?? 0,false))
+            let n = std.num.parse_u64(p[4]) ?? 0
+            if n >= 100 {
+                rank = rank + 1
+                out.push(choice_link(d,p[1],rank,p[3],n,false))
+            }
+            let order = if n >= 100 { i } else { i+1000 }
+            let rows = personal.remove(p[1]) ?? ""
+            let link = choice_link(d,p[1],0,p[3],n,role == "top")
+            rows.push("<div class='hidden result b$enemy' style='order:$order'>$link</div>")
+            personal.insert(p[1].clone(),move rows)
         }
-        out.push("</div></div></div></div>")
+        if eligible > 0 { out.push("</div></div></div>") }
     }
-    out.push("<div class='$missing'><div class=tables>")
-    if role == "top" { out.push(personal_table(d,ranked(personal,""))) }
-    out.push("<div class='panel empty'><h3>No ranked counters yet</h3><p>No picks with 100+ games in this lane. You can still compare abilities and builds.</p><a href='#build'>Compare champions →</a></div></div></div></div>")
-    out
+    out.push("<div class='$missing'>")
+    out.push("<div class='panel empty'><h3>No ranked counters yet</h3><p>No picks with 100+ games in this lane. You can still compare abilities and builds.</p><a href='#build'>Compare champions →</a></div></div></div>")
+    "<div class=tables>${personal_table(d,role,personal)}$out</div>"
 }
 
-test "draft uses top results from your side and separates tiny samples" {
-    let rates: Vec<Vec<str>> = [
-        ["top","Garen","Jax","54.7","11712"],["top","Jax","Garen","99","500"],
-        ["mid","Sion","Jax","90","500"],["top","Warwick","Jax","80","9"],
-        ["top","Pantheon","Jax","53.11","3826"]
-    ]
-    let rows = ranked(rates,"Jax")
-    assert rows.len() == 7
-    assert rows[0].id == "Garen" && rows[1].id == "Pantheon"
-    assert rows[2].id == "Warwick" && rows[3].games == 0
-    assert ranked(rates,"Garen").len() == 6
+test "only top starts with the original seven picks" {
+    assert pool().len() == 7
+    assert defaults("top").contains("'Garen'")
+    for role in ["jungle","mid","adc","support"] { assert defaults(role) == "[]" }
+}
+
+test "pool includes small samples after ranked results and has fallbacks for off-role picks" {
+    let d = Data {
+        roster: [["Garen","Garen"],["Warwick","Warwick"],["Jax","Jax"]],
+        builds: [], rates: [["top","Garen","Jax","54","800"],["top","Warwick","Jax","89","9"]],
+        tips: [], plans: [], pairs: [], icons: Map.new<str,str>(), names: Map.new<str,str>()
+    }
+    let html = counters(d,"top")
+    assert html.contains("league-atlas.pool.v1.top")
+    assert html.contains("order:1000") && html.contains("order:1")
+    assert html.contains("Low sample") && html.contains("class=unsampled")
+    assert html.contains("Jax is the enemy pick")
+    assert !counters(d,"mid").contains("54%")
 }

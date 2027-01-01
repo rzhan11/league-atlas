@@ -60,6 +60,26 @@ jobs:
             grep -Fq "$tag" "$page"
             grep -Fq 'role=combobox' "$page"
           done
+      - name: Package verified Alpine and Persist for lane pools
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://registry.npmjs.org/@alpinejs/persist/-/persist-3.14.9.tgz -o persist.tgz
+          curl -fsSL --retry 3 https://registry.npmjs.org/alpinejs/-/alpinejs-3.14.9.tgz -o alpine.tgz
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/alpinejs/alpine/v3.14.9/LICENSE.md -o public/alpine-license.txt
+          echo '62b5f637d0dd8c2b6c223e72641dd5d7caec2f2ae15502c195fd6b237e7a337e  persist.tgz' | sha256sum -c -
+          echo '97dad7c0c81e659cfc8e7700055da9770f8186187cb9a8a76efb57e00d5ce52a  alpine.tgz' | sha256sum -c -
+          echo '5f05c4925dd3edf049a70b4b403ac0dd43b20f72501d9359911ddd25d5ac657d  public/alpine-license.txt' | sha256sum -c -
+          for package in persist alpine; do
+            tar xOf "$package.tgz" package/dist/cdn.min.js
+            echo
+          done > public/pools.min.js
+          echo 'db5b8780e2a5cb0f93b639395b25f5585e10cc72a10a0553d2a468eb5c3f813f  public/pools.min.js' | sha256sum -c -
+          tag='<script defer src="pools.min.js" integrity="sha384-txSPwEx96dguKZKvposNnsAFZbg+63SPiNz9/euMoCK+NoKSS3BEbMnCYhJAlp7t"></script>'
+          for page in public/{index,adc,jungle,mid,support}.html; do
+            sed -i "s|</style>|</style>$tag|" "$page"
+            grep -Fq 'league-atlas.pool.v1.' "$page"
+          done
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
         with:
