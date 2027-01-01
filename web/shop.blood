@@ -1,0 +1,194 @@
+namespace web
+
+fn item_notes(d: Data) -> str {
+    let out = ""
+    for name in d.shop.keys_view() {
+        let .Some(row) = d.shop.lookup(name) else { continue }
+        let target = "buy-${row[1]}"
+        let pos = d.icons.get(name) ?? ""
+        out.push("<div popover id='$target' class=note><button popovertarget='$target' popovertargetaction=hide aria-label='Close'>×</button><div class=notetitle><span class=tile style='background-position:$pos'></span><div><b>$name</b><small>${row[2]} gold · 16.24</small></div></div><p>${row[3]}</p></div>")
+    }
+    out
+}
+
+fn member(id: str, ids: str) -> bool { ids.split(" ").contains(id) }
+
+// Item profiles describe the usual build, not every possible off-meta path.
+fn buyer(id: str, role: str) -> str {
+    if member(id,"Nami Lulu Taric Zilean Sona Janna Soraka Rakan Milio Seraphine Renata Bard Karma Yuumi Ivern") { return "enchanter" }
+    if role == "support" && member(id,"Braum Alistar Leona Blitzcrank Thresh Rell Nautilus Shen Galio Poppy Maokai TahmKench Amumu") { return "peel" }
+    if member(id,"Malphite Shen Ornn Sion Chogath DrMundo Zac Poppy TahmKench Maokai KSante Rammus Sejuani Skarner Amumu Nunu Braum Leona Alistar Blitzcrank Thresh Rell Nautilus") { return "tank" }
+    if member(id,"Mordekaiser Singed Gwen Vladimir Swain Lillia Rumble Gragas Sylas Diana Galio Udyr Volibear") { return "apfighter" }
+    if member(id,"Garen Yone Yasuo Tryndamere Gangplank") { return "critfighter" }
+    if member(id,"Vayne KogMaw Varus Kaisa Kalista MasterYi Belveth") && role != "mid" { return "onhit" }
+    if member(id,"Quinn Akshan Kindred Graves Smolder Zeri Twitch Jinx Jhin Sivir Xayah MissFortune Corki Yunara Samira Tristana Draven Ashe Aphelios Lucian Caitlyn Nilah Ezreal Senna") { return "carry" }
+    if member(id,"Khazix Pyke Naafiri Talon Shaco Qiyana Rengar Zed Jayce") && !(role == "support" && id == "Shaco") { return "assassin" }
+    if member(id,"Zaahen Camille Fiora Sett Darius Warwick Kled Urgot Olaf Illaoi Nasus Irelia Pantheon Aatrox Renekton Jax Riven Gnar Yorick MonkeyKing Trundle Ambessa Nocturne JarvanIV Viego LeeSin RekSai Briar Hecarim Kayn Vi XinZhao Shyvana") { return "fighter" }
+    "ap"
+}
+
+fn threats(id: str) -> Vec<str> {
+    let flags = Vec.new<str>()
+    if member(id,"DrMundo Aatrox Illaoi Darius Olaf Vladimir Swain Sylas Soraka Zac Kayn Fiddlesticks Nunu Maokai Sona Nami Yuumi Milio Nidalee Samira Nilah Briar Warwick Fiora Irelia Trundle Volibear Zaahen Renekton XinZhao Viego Gwen Taric Senna") { flags.push("heal") }
+    if member(id,"Lulu Janna Karma Ivern Seraphine Orianna Shen Sett Mordekaiser TahmKench Riven Sion Lux Milio Morgana Nautilus Udyr Vi Viktor Yuumi Kaisa") { flags.push("shield") }
+    if member(id,"Malzahar Warwick") { flags.push("suppress") }
+    if member(id,"Rammus Malphite Ornn Shen Sion KSante Leona Braum Poppy Maokai Sejuani Skarner Zac DrMundo Chogath TahmKench Galio Amumu Nautilus Rell Alistar") { flags.push("front") }
+    if member(id,"Jinx Jhin Caitlyn Draven Xayah Tryndamere Yasuo Yone Gangplank Nilah Tristana Sivir Aphelios Twitch Samira MissFortune Zeri Yunara") { flags.push("crit") }
+    if member(id,"Ashe Nasus Olaf Anivia Singed Zilean Trundle Cassiopeia") { flags.push("slow") }
+    if member(id,"Morgana Lux Leona Annie Lissandra Veigar Ahri Ashe TwistedFate Amumu Kennen Neeko Zyra Xerath Rammus Fiddlesticks Varus Zoe Seraphine") { flags.push("lock") }
+    if member(id,"Aatrox Akshan Ambessa Aphelios Ashe Belveth Briar Caitlyn Camille Corki Darius Draven Ezreal Fiora Gangplank Garen Gnar Graves Hecarim Illaoi Irelia JarvanIV Jayce Jhin Jinx Kalista Kayn Khazix Kindred Kled LeeSin Lucian MasterYi MissFortune Naafiri Nasus Nilah Nocturne Olaf Pantheon Poppy Pyke Qiyana Quinn RekSai Renekton Rengar Riven Samira Senna Sett Sion Sivir Smolder Talon Tristana Trundle Tryndamere Twitch Urgot Vayne Vi Viego Warwick MonkeyKing Xayah XinZhao Yasuo Yone Yorick Yunara Zaahen Zed Zeri DrMundo KSante") {
+        if member(id,"Akshan Aphelios Ashe Belveth Briar Caitlyn Draven Fiora Gnar Irelia Jhin Jinx Kalista Kindred Lucian MasterYi MissFortune Nilah Quinn Senna Sivir Tristana Trundle Tryndamere Twitch Vayne Viego Warwick Xayah XinZhao Yasuo Yone Yunara Zeri") { flags.push("auto") }
+        else { flags.push("physical") }
+    } else if member(id,"Jax Shyvana Udyr Volibear Kaisa Varus KogMaw Shaco") { flags.push("mixed") }
+    else if member(id,"Brand Cassiopeia Teemo Singed Mordekaiser Rumble Swain Lillia AurelionSol Karthus Anivia Gwen Malzahar Heimerdinger Zyra Azir Kayle") { flags.push("dot") }
+    else { flags.push("magic") }
+    flags
+}
+
+fn threat_css(id: str, name: str) -> str {
+    let lane = ""
+    let team = ""
+    let label = name.replace("&#39;","").replace("&amp;","&")
+    for tag in threats(id) {
+        lane.push("--l$tag:flex;--n$tag:'Lane · $label';--p$tag:0;")
+        team.push("--t$tag:flex;--s$tag:'Team · $label';")
+    }
+    "${selection("b$id")}>.scout{$lane}.squad:has(.combobox[data-combobox-initialized]>input[value='t$id'],.combobox:not([data-combobox-initialized])+select>option[value='t$id']:checked)+.solutions{$team}"
+}
+
+fn advice(d: Data, flag: str, item: str, why: str) -> str {
+    let name = esc(item)
+    let .Some(row) = d.shop.lookup(name) else { return "" }
+    "<div class=advice style='display:var(--l$flag,var(--t$flag,none));order:var(--p$flag,1);--cause:var(--n$flag,var(--s$flag))'>${tile(d,name,"")}<div><small></small><b>$name · ${row[2]}g</b><span>$why</span></div></div>"
+}
+
+fn answers(d: Data, kind: str) -> str {
+    let tank = kind == "tank" || kind == "peel"
+    let mage = kind == "ap" || kind == "apfighter"
+    let support = kind == "enchanter" || kind == "peel"
+    let carry = kind == "carry" || kind == "onhit"
+    let melee = kind == "fighter" || kind == "critfighter"
+    let out = "<div class=answers>"
+    if tank {
+        out.push(advice(d,"heal","Bramble Vest","Only if the healer attacks you. Against spell healing, ask a damage dealer to tag the target before it heals."))
+    } else if mage || kind == "enchanter" {
+        out.push(advice(d,"heal","Oblivion Orb","Buy on recall if healing is swinging fights. Apply magic damage before the heal. Finish Morellonomicon later."))
+    } else {
+        let upgrade = if kind == "critfighter" || kind == "carry" { "Mortal Reminder for crit and penetration" } else { "Chempunk Chainsword for health and haste" }
+        out.push(advice(d,"heal","Executioner's Calling","If sustain wins their trades, apply physical damage before the heal. Hold the component until you need $upgrade."))
+    }
+    if kind == "assassin" || kind == "fighter" || kind == "carry" {
+        out.push(advice(d,"shield","Serpent's Fang","Only against large, frequent shields. Best on a lethality user who can hit the shielded carry."))
+    } else {
+        out.push(advice(d,"shield","Serpent's Fang","Team buy for a physical damage ally. On your build, bait the shield and re-engage after it expires. Anti-heal will not help."))
+    }
+    out.push(advice(d,"suppress","Quicksilver Sash","Buy before the next objective if you are the suppression target. Save the active for the ultimate."))
+    if tank || melee || kind == "apfighter" {
+        out.push(advice(d,"crit","Randuin's Omen","After core if a crit carry is ahead. Use the slow when you reach them."))
+    }
+    if support {
+        out.push(advice(d,"lock","Mikael's Blessing","Cleanse a carry’s stun or root. Does not remove suppression or knockups."))
+        out.push(advice(d,"front","Shurelya's Battlesong","If your team cannot disengage, use the speed burst as the frontline commits."))
+    } else {
+        out.push(advice(d,"lock","Mercury's Treads","Consider early against repeated roots or stuns, especially alongside magic damage."))
+        if mage {
+            if kind == "apfighter" { out.push(advice(d,"front","Liandry's Torment","Burn high-health targets in long fights. If they stack MR, prioritize magic penetration instead.")) }
+            else { out.push(advice(d,"front","Void Staff","Once the frontline buys magic resist, take percentage penetration before more flat damage.")) }
+        } else if tank {
+            out.push(advice(d,"front","Unending Despair","Into several melee opponents who stay in range for repeated drains. Skip against ranged poke."))
+        } else if kind == "fighter" {
+            out.push(advice(d,"front","Black Cleaver","When they buy armor and your team has physical damage, stack the shred before allies commit."))
+        } else if kind == "onhit" {
+            out.push(advice(d,"front","Blade of The Ruined King","Into health stacking if you can keep attacking. Buy penetration if armor becomes the issue."))
+        } else if kind == "assassin" {
+            out.push(advice(d,"front","Serylda's Grudge","Buy if armor blocks your burst. Bypass the tank for a backline target when possible."))
+        } else {
+            out.push(advice(d,"front","Lord Dominik's Regards","Against armor and bonus health on crit builds. Take Mortal Reminder instead if you must cover healing."))
+        }
+    }
+    out.push(advice(d,"slow","Boots of Swiftness","Choose if repeated slows stop you from reaching or escaping your target."))
+    out.push(advice(d,"auto","Plated Steelcaps","An early option if basic attacks force you out of lane. They do not stop true damage."))
+    if kind == "ap" {
+        out.push(advice(d,"physical","Zhonya's Hourglass","If a physical diver reaches you, use stasis after they commit. Buy armor early if needed."))
+    } else if support {
+        out.push(advice(d,"physical","Locket of the Iron Solari","Shield nearby allies as the physical engage lands."))
+    } else if carry {
+        out.push(advice(d,"physical","Guardian Angel","Later, before a decisive fight if the diver targets you and allies can cover the revive."))
+    } else {
+        out.push(advice(d,"physical","Cloth Armor","First recall if physical trades are forcing a reset. Keep your core timing if the lane is stable."))
+    }
+    if tank || kind == "apfighter" {
+        out.push(advice(d,"magic","Kaenic Rookern","Buy a Mantle early if needed. Upgrade when magic burst decides fights and you can recharge the shield."))
+        out.push(advice(d,"dot","Force of Nature","Against repeated magic hits in long fights. Start with magic resist if you are losing lane."))
+    } else if mage || support {
+        out.push(advice(d,"magic","Null-Magic Mantle","Only if a magic combo threatens lethal. Otherwise keep your first item timing."))
+        out.push(advice(d,"dot","Boots","Dodge repeated spells early. Add magic resist if you cannot avoid the damage."))
+    } else {
+        out.push(advice(d,"magic","Hexdrinker","If magic burst kills you in one rotation, buy before finishing core. Avoid a second Lifeline item."))
+        out.push(advice(d,"dot","Null-Magic Mantle","Add MR early against repeated magic damage. Build toward a defense that fits your damage pattern."))
+    }
+    out.push(advice(d,"mixed","Boots","Mixed damage. Check the death recap before committing to armor or MR."))
+    out.push("</div>")
+    out
+}
+
+fn matchup_note(id: str) -> str {
+    match id {
+        "Aatrox" => "Dodge the Q edges first. Apply Wounds before his combo, especially during his ultimate. Bramble alone can miss his spell healing.",
+        "Darius" => "Step inside the axe blade to deny the heal. Early movement helps more than anti-heal if you can avoid the outer Q.",
+        "DrMundo" => "Keep Wounds active through his ultimate. Buy for sustained fights and dodge cleavers instead of stacking only armor.",
+        "Warwick" => "Apply Wounds before he drops low. His Q deals magic damage, so armor alone may disappoint.",
+        "Fiora" => "Cheap armor helps her attacks, but cannot reduce vital true damage. Deny the last vital before she heals.",
+        "Garen" => "His passive starts after combat. Short anti-heal usually expires first. Keep it down with safe poke instead.",
+        "Mordekaiser" => "Move out of isolated Q and buy MR for extended fights. QSS cannot end Realm of Death.",
+        "Pantheon" => "Armor helps his burst. Save your damage until his forward-facing shield ends.",
+        "Sion" => "Buy for the stats he actually stacks. Health calls for percentage damage, armor for penetration. Break his W before it detonates.",
+        "Illaoi" => "Boots help dodge E. Disengage from her ultimate instead of relying on anti-heal to win inside it.",
+        "Vladimir" => "Watch the empowered Q bar. Apply Wounds before the heal or back off until it expires.",
+        "Nasus" => "Slow resistance helps you kite Wither. Punish him before he heals on the wave.",
+        "Jax" => "His E dodges basic attacks. Save on-hit damage for after it ends and check his build before choosing a resistance.",
+        "Teemo" => "Early sustain and MR help against poison. Wait for blind to expire before committing attack-based damage.",
+        "Vayne" => "Movement helps you close the gap. Armor reduces attacks, but cannot reduce Silver Bolts true damage.",
+        "Tryndamere" => "Kite out his ultimate. Armor and crit reduction buy time, but cannot stop him from casting it.",
+        "Malphite" => "Check his first components. Penetrate a tank build, or take MR against AP burst.",
+        "Soraka" => "Apply Wounds to the champion receiving her heal. Tagging Soraka alone does not reduce healing on her ally.",
+        "Sett" => "Leave the center of W to avoid true damage. Hold burst until his temporary shield fades.",
+        "Irelia" => "Respect stacked passive. Attacks trigger Bramble, but healing off minions alone does not.",
+        _ => ""
+    }
+}
+
+fn shop_plan(d: Data, role: str) -> str {
+    let out = "<section class=scout><div class=planhead><h3>Your item plan</h3><small>Situational alternatives · Tap an item for details</small></div>"
+    let roles = ["top","jungle","mid","adc","support"]
+    out.push("<details class=squad><summary>Enemy team · add other champions</summary><div class=teamgrid>")
+    for x in roles {
+        if x != role { out.push(picker(d.roster,x,"t",role_title(x),"")) }
+    }
+    out.push("</div></details><div class=solutions>")
+    for r in d.roster {
+        let note = matchup_note(r[0])
+        if !note.is_empty() { out.push("<p class='hidden b${r[0]}'><b>vs ${r[1]}</b> $note</p>") }
+    }
+    for group in ["tank","ap","apfighter","carry","onhit","fighter","critfighter","assassin","enchanter","peel"] {
+        let classes = "hidden"
+        for r in d.roster {
+            if buyer(r[0],role) == group { classes.push(" a${r[0]}") }
+        }
+        out.push("<div class='$classes'>${answers(d,group)}</div>")
+    }
+    out.push("</div><details class=utility><summary>Utility buys · anti-heal, shields, cleanse &amp; vision</summary><p>Apply Grievous Wounds before the heal. Buy the component first and finish your core. Skip a duplicate if an ally already covers your target.</p><div class=toolshelf>")
+    for item in ["Executioner's Calling","Oblivion Orb","Bramble Vest","Mortal Reminder","Morellonomicon","Thornmail","Chempunk Chainsword","Serpent's Fang","Quicksilver Sash","Mikael's Blessing","Control Ward","Negatron Cloak"] {
+        let name = esc(item)
+        let .Some(row) = d.shop.lookup(name) else { continue }
+        out.push("<div>${tile(d,name,"")}<div><b>$name · ${row[2]}g</b> ${row[3]}</div></div>")
+    }
+    out.push("</div></details></section>")
+    out
+}
+
+test "lane threats and build profiles" {
+    assert buyer("Garen","top") == "critfighter" && buyer("Mordekaiser","top") == "apfighter"
+    assert threats("Aatrox").contains("heal") && !threats("Garen").contains("heal")
+    assert threats("Lulu").contains("shield") && threats("Warwick").contains("suppress")
+}

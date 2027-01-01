@@ -1,0 +1,100 @@
+namespace web
+
+fn sign_gold(v: i64) -> str {
+    if v > 0 { "+$v" } else if v < 0 { "−${0-v}" } else { "0" }
+}
+
+fn gold_cell(d: Data, role: str, own: str, enemy: str, full: bool) -> str {
+    let key = "$role/$own/$enemy"
+    let .Some(data) = d.gold.lookup(key) else {
+        if full { return "<span class=goldline>Gold @15 · No sample</span>" }
+        return "<span class=gd>—</span>"
+    }
+    let v = std.num.parse_i64(data[0]) ?? 0
+    let tone = if v > 0 { "ahead" } else if v < 0 { "behind" } else { "" }
+    let games = game_count(std.num.parse_u64(data[1]) ?? 0)
+    let sample = if data[2] == "gd" { games.clone() } else { "$games in matchup" }
+    let value = sign_gold(v)
+    let patch = if data[4] == "snapshot" { "${data[3]} snapshot" } else { data[3].clone() }
+    if !full { return "<span class='gd $tone' title='Average gold lead at 15 min · ChampionCounter · $patch · $sample'>$value</span>" }
+    "<span class=goldline>Avg. gold @15 <b class='$tone'>${value}g</b><small>ChampionCounter · $patch · $sample</small></span>"
+}
+
+fn stat_block(row: Vec<str>) -> str {
+    let titles = ["Health","HP / 5s","Attack dmg","Atk speed","Range","Armor","Magic resist","Move speed"]
+    let icons = ["♥","✚","⚔","»","◎","⛨","◆","➤"]
+    let out = "<h4>Level 1 stats</h4><dl class=basegrid>"
+    for i in 0..8 {
+        out.push("<div><dt><i aria-hidden=true>${icons[i]}</i>${titles[i]}</dt><dd>${row[i+2]}</dd></div>")
+    }
+    out.push("</dl>")
+    out
+}
+
+test "gold difference is signed from the displayed side" {
+    assert sign_gold(-446) == "−446" && sign_gold(446) == "+446" && sign_gold(0) == "0"
+}
+
+fn counter_slug(id: str) -> str {
+    if id == "MonkeyKing" { return "wukong" }
+    if id == "Renata" { return "renataglasc" }
+    let upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    let lower = "abcdefghijklmnopqrstuvwxyz"
+    let slug = id.clone()
+    for i in 0..26 { slug = slug.replace(upper[i..i+1],lower[i..i+1]) }
+    slug
+}
+
+// Each source row names the OTHER champion first. Keep both directions
+// together and prefer the timeline sample over the wider matchup count.
+fn refresh_gold(mut gold: Map<str,Vec<str>>, ids: Map<str,str>, meta: Vec<str>, html: str) {
+    if !html.contains("Counters For Patch ${meta[3]}") || !html.contains("Emerald+") { return }
+    let role = meta[0].clone()
+    let own = meta[1].clone()
+    let suffix = "/vs/${counter_slug(own)}/$role\" title=\""
+    for chunk in html.split("<a href=\"/") {
+        let parts = chunk.split(suffix)
+        if parts.len() != 2 || parts[0].len() > 40 { continue }
+        let .Some(enemy) = ids.lookup(parts[0]) else { continue }
+        if enemy == own { continue }
+        let row = parts[1].split("</a>")[0].clone()
+        let sample = row.split("<small>")
+        if sample.len() < 2 || !sample[1].contains(" games</small>") { continue }
+        let n = std.num.parse_u64(sample[1].split(" games")[0].replace(",","")) ?? 0
+        if n < 100 { continue }
+        let detail = row.split(" GD15<")
+        let mode = if detail.len() == 2 { "gd" } else { "match" }
+        let raw = if mode == "gd" {
+            let cells = detail[0].split(">")
+            cells[cells.len()-1].clone()
+        } else {
+            if !row.contains(" gold @15") { continue }
+            row.split(" gold @15")[0].clone()
+        }
+        let value = std.num.parse_i64(raw.replace("−","-").replace("+","")) ?? 99999
+        if value < -8000 || value > 8000 { continue }
+        let key = "$role/$enemy/$own"
+        if gold.lookup(key) is .Some(prev) {
+            if prev[4] == "refresh" {
+                if prev[2] == "gd" && mode != "gd" { continue }
+                if prev[2] == mode && (std.num.parse_u64(prev[1]) ?? 0) >= n { continue }
+            }
+        }
+        gold.insert(key,["$value","$n",mode.clone(),esc(meta[3]),"refresh"])
+        gold.insert("$role/$own/$enemy",["${0-value}","$n",mode.clone(),esc(meta[3]),"refresh"])
+    }
+}
+
+test "timeline counts take priority and the lane perspective is reversible" {
+    let ids = Map.new<str,str>()
+    ids.insert("darius","Darius")
+    let meta: Vec<str> = ["top","Garen","garen","16.24"]
+    let gold = Map.new<str,Vec<str>>()
+    let page = "Counters For Patch 16.24 Emerald+ <a href=\"/darius/vs/garen/top\" title=\"+410 gold @15\"><small>8,000 games</small></a><a href=\"/darius/vs/garen/top\" title=\"example\"><b>+446 GD15</b><small>7,550 games</small></a>"
+    refresh_gold(mut gold,ids,meta,page.replace("16.24","16.23"))
+    assert gold.lookup("top/Garen/Darius") is .None
+    refresh_gold(mut gold,ids,meta,page)
+    assert gold.get("top/Garen/Darius")?[0] == "-446"
+    assert gold.get("top/Darius/Garen")?[0] == "446"
+    assert gold.get("top/Darius/Garen")?[1] == "7550"
+}

@@ -19,7 +19,7 @@ fn allowed(path: str) -> bool {
     ["ROADMAP.md","site/early.json",".github/workflows/data.yml","README.md",".gitignore",".github/workflows/pages.yml","web/style.css",
      "research/README.md","pipeline/README.md","model/research/snapshot.json",
      "site/dist/builds.webp","site/dist/abilities.webp","site/dist/riot.txt","site/dist/.nojekyll","data/tips.tsv","data/plans.tsv","data/pairs.tsv",
-     "data/roster.tsv","data/rates.tsv","data/icons.tsv","data/late.tsv","data/builds.tsv"].to_vec().contains(path)
+     "data/roster.tsv","data/rates.tsv","data/icons.tsv","data/gold.tsv","data/shop.tsv","data/late.tsv","data/builds.tsv"].to_vec().contains(path)
 }
 
 fn valid(entry: str) -> bool {

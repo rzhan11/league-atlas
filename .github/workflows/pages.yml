@@ -61,7 +61,7 @@ jobs:
           path: .collector
           key: counters-v1-${{ steps.riot.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: counters-v1-${{ steps.riot.outputs.version }}-
-      - name: Refresh a rotating batch of public OP.GG counters and builds
+      - name: Refresh a rotating batch of counters, builds and gold differences
         shell: bash
         env:
           VERSION: ${{ steps.riot.outputs.version }}
@@ -74,6 +74,7 @@ jobs:
           slot=$((10#$(date -u +%H) / 6))
           i=0
           failures=0
+          gold_failures=0
           while IFS=$'\t' read -r role id rest; do
             [[ "$role" =~ ^(top|jungle|mid|adc|support)$ && "$id" =~ ^[A-Za-z0-9]+$ ]]
             slug=${id,,}
@@ -111,7 +112,24 @@ jobs:
               [[ "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
               gear=-
               if [[ -s "$file.gear" ]]; then gear="../$file.gear"; fi
-              echo "$role $id $slug $patch $day ../$file $gear" >> manifest
+              gold=-
+              if [[ "$fetch" == true && "$gold_failures" -lt 3 ]]; then
+                counter=$slug
+                if [[ "$id" == MonkeyKing ]]; then counter=wukong; fi
+                if [[ "$id" == Renata ]]; then counter=renataglasc; fi
+                sleep 2
+                code=$(curl -sSL --max-time 16 --max-filesize 500000 --compressed -w '%{http_code}' -o candidate "https://www.championcounter.com/$counter/$role" || true)
+                if [[ "$code" == 200 ]] && grep -Fq "Counters For Patch $patch" candidate && grep -Fq 'Emerald+' candidate && grep -Fq " gold @15" candidate; then
+                  mv candidate "$file.gold"
+                  gold_failures=0
+                else
+                  echo "::warning::No verified gold page for $role/$id ($code)"
+                  gold_failures=$((gold_failures+1))
+                  if [[ "$code" == 429 || "$code" == 403 ]]; then gold_failures=3; fi
+                fi
+              fi
+              if [[ -s "$file.gold" ]]; then gold="../$file.gold"; fi
+              echo "$role $id $slug $patch $day ../$file $gear $gold" >> manifest
             fi
           done < data/builds.tsv
           echo "Cached $(wc -l < manifest) counter pages for $patch"

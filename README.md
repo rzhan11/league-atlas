@@ -44,3 +44,9 @@ The 16.24 fallback in data/late.tsv uses role, champion ID and three slot fields
 ## Snapshot
 
 Riot [Data Dragon 16.24.1](https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/championFull.json) supplies names, descriptions, cooldowns, base stats and art. The final roster field identifies a five-icon strip in abilities.webp. Rebuild those together. Manual effect labels, damage notes and guides require separate patch review. [OP.GG](https://op.gg/lol/champions) 16.24 global Emerald+ ranked snapshots supply 266 builds and 14,256 directional outcomes. Rates are same-role game results. Do not sum opposite samples or infer exact duo results. Blank entries mean missing observations.
+
+## Reading the matchup
+
+GD15 is the historical average gold difference at 15 minutes from the listed champion’s perspective. [ChampionCounter](https://www.championcounter.com/) provides Emerald+ aggregates independently of the OP.GG win rates. The scheduled collector checks the patch, role and sample and keeps a per-patch cache. A dedicated GD15 sample takes precedence. Otherwise the label gives the overall matchup count. The bundled 16.24 fallback stores each pair once, with the first champion’s signed lead. Rows below 100 games are skipped. Missing values display as a dash.
+
+Build & Runes compares both champions at level one. Expand a spell to read its details. Tap an item to see its cost and use case. The item plan uses champion kits and typical build paths, with the lane opponent first. Add teammates under Enemy team to see situational options. These rules cannot see current purchases, team coordination or who is ahead. The item notes and costs in data/shop.tsv are curated for 16.24 and require manual review after balance changes.

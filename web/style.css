@@ -226,3 +226,80 @@ nav a{flex-direction:column;gap:4px;font-size:.73rem;padding:.4rem 0}
 .alternative .tile{zoom:.85}
 .alternative div>span{min-height:2.5em}
 }
+/* Matchup results */
+.tables :is(.pickrow,.columns){grid-template-columns:2rem minmax(0,1fr) 14% 17% 14% .85rem;font-size:.82rem;gap:.25rem}
+.tables .columns{font-size:.74rem}
+.gd{color:#abaaca;font-variant-numeric:tabular-nums}
+.ahead,.goldline .ahead{color:#60e5bf}
+.behind,.goldline .behind{color:#ff92a5}
+.measured small{font-weight:400;font-size:.74rem}
+.goldline{display:inline-block;color:#e5e4fc;padding-left:1rem;margin-left:1rem;border-left:1px solid #454565}
+.goldline b{padding-left:.3rem}
+.goldline small{display:block}
+.primary:not(:has(>.choices>:target)) .scout{display:none}
+.scout{background:#191932;border:1px solid var(--line);border-radius:12px;padding:.8rem 1rem;margin-top:.85rem}
+.planhead{display:flex;align-items:center;justify-content:space-between;gap:.4rem;flex-wrap:wrap}
+.planhead h3,.solutions p{margin:0}
+.scout summary{font-size:.85rem}
+.squad{border:0}
+.teamgrid,.basegrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.55rem}
+.teamgrid .pick:nth-child(even) [data-popover]{right:0}
+.teamgrid input[value=t]+button::before{display:none}
+.solutions p{padding:0 0 .7rem;font-size:.86rem;color:#d5d6f1}
+.solutions p b{color:#e5bd76;margin-right:.42rem}
+.answers,.toolshelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.48rem}
+.advice,.toolshelf>div{align-items:center;gap:.75rem;padding:.64rem;background:#101028;border-radius:8px;font-size:.8rem;color:#cacbe6}
+.advice b,.toolshelf b{display:block;color:#f3f3ff;font-size:.86rem}
+.advice small::before{content:var(--cause);color:var(--aqua);font-size:.72rem;font-weight:650}
+.toolshelf>div{display:flex}
+.utility{border:0;padding-bottom:0}
+.utility p{font-size:.85rem}
+.buy{cursor:pointer;border:0;padding:0}
+.buy:is(:hover,:focus-visible){outline:2px solid #b4b0ff;outline-offset:2px}
+.note{width:min(390px,92vw);background:#222143;border:1px solid #625fa2;padding:1.15rem;border-radius:12px;color:#eef0ff;box-shadow:0 16px 70px #06061cbb}
+.note::backdrop{background:#050417ad}
+.note button{float:right;font-size:1.28rem;cursor:pointer;background:#393862;border:none;color:white;border-radius:6px;width:32px;height:32px}
+.notetitle{display:flex;align-items:center;gap:.75rem}
+.notetitle b,.notetitle small{display:block}
+.notetitle b{color:#ffda8c}
+.note p{font-size:.92rem;margin-bottom:0}
+.basegrid{margin:.5rem 0 1rem;gap:.32rem}
+.basegrid div{background:#111128;border-radius:6px;text-align:center;padding:.42rem .1rem}
+.basegrid dt{color:#bdc0e3;font-size:.7rem}
+.basegrid i{color:#999cff;font-style:normal;margin-right:.35rem}
+.basegrid div:nth-child(-n+2) i{color:#67dbaa}
+.basegrid div:nth-child(3) i,.basegrid div:nth-child(4) i{color:#ff9d91}
+.basegrid dd{font-weight:700;margin:0;font-size:.98rem}
+.kit{margin-top:.45rem}
+.kit details{padding:.45rem 0}
+.kit summary{display:flex;align-items:center;gap:.62rem}
+.kit summary::after{content:"+";margin-left:auto}
+.kit details[open] summary::after{content:"−"}
+.kit .art{flex:none;zoom:.8;margin:0}
+.ability strong{display:block;font-size:.88rem;color:white}
+.ability strong b{color:#ffcc82;margin-right:.35rem}
+.ability em{padding:.12rem .36rem;font-size:.69rem;margin:.15rem .3rem .1rem 0}
+.ability small{display:block;font-size:.72rem;font-variant-numeric:tabular-nums;color:#bbbcdb}
+.kit p{font-size:.85rem;margin:.55rem 0}
+.kit .damage{background:#111128;padding:.65rem;border-radius:6px}
+@media(max-width:740px){
+ .teamgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .answers,.toolshelf{grid-template-columns:1fr}
+ .goldline{display:block;border:0;padding:0;margin:.45rem 0 0}
+ .scout{padding:.68rem}
+ .tables :is(.columns,.pickrow){font-size:.74rem;grid-template-columns:1.15rem minmax(0,1fr) 14% 16% 14% .48rem;gap:.22rem}
+ .tables .columns{font-size:.66rem}
+ .tables .personal :is(.columns,.pickrow){grid-template-columns:1.85rem minmax(0,1fr) 14% 16% 14% .48rem}
+ .tables .who{font-size:.7rem;gap:.24rem;overflow-wrap:anywhere}
+ .tables .who::before{zoom:.6}
+ .tables .fresh{display:none}
+ .tables .pickrow{height:56px}
+ .advice small{display:block}
+}
+@media(max-width:395px){
+ .tables :is(.columns,.pickrow){font-size:.67rem}
+ .tables .columns{font-size:.61rem}
+ .tables .who{font-size:.67rem}
+ .basegrid dt{font-size:.63rem}
+ .basegrid i{margin-right:.16rem}
+}

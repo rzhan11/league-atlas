@@ -22,6 +22,11 @@ fn picker(roster: Vec<Vec<str>>, role: str, slot: str, title: str, start: str) -
     let options = ""
     let fallback = ""
     let current = ""
+    if slot == "t" {
+        current = "None"
+        options.push("<div role=option data-value=t aria-selected=true>None</div>")
+        fallback.push("<option value=t selected>None</option>")
+    }
     for row in roster {
         let id = row[0].clone()
         let name = row[1].clone()

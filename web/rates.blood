@@ -55,12 +55,18 @@ fn parse_page(html: str, meta: Vec<str>, names: Map<str,str>) -> Option<Update> 
 }
 
 fn update_rates(mut d: Data, manifest: str) needs {std.sys.Fs} fails {std.sys.IoError, std.Malformed} {
+    let ids = Map.new<str,str>()
+    for row in d.roster { ids.insert(counter_slug(row[0]),row[0].clone()) }
+    ids.insert("nunuwillump","Nunu")
     let replaced = Set.new<str>()
     let rows = Vec.new<Vec<str>>()
     for line in manifest.lines() {
         if line.is_empty() { continue }
         let meta = line.split(" ")
-        assert meta.len() == 7
+        assert meta.len() == 7 || meta.len() == 8
+        if meta.len() == 8 && meta[7] != "-" {
+            refresh_gold(mut d.gold,ids,meta,std.sys.Fs.read_text(meta[7])?)
+        }
         let key = "${meta[0]}/${meta[1]}"
         let .Some(update) = parse_page(std.sys.Fs.read_text(meta[5])?,meta,d.names) else { continue }
         let before: u64 = 0
