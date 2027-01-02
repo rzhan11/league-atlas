@@ -170,9 +170,9 @@ nav a{flex-direction:column;gap:4px;font-size:.73rem;padding:.4rem 0}
 .tile{display:inline-block;flex:none;width:40px;height:40px;background-image:url(builds.webp);border-radius:6px}
 .runegrid{display:grid;grid-template-columns:1.2fr 1fr;gap:.55rem;padding:.8rem .2rem;background:#111126;border-radius:10px}
 .runegrid>div+div{border-left:1px solid var(--line)}
-.runes,.path{display:flex;align-items:center;justify-content:center;gap:clamp(5px,3cqw,17px);min-height:42px}
-.path{font-size:.88rem;font-weight:700;gap:.42rem;min-height:32px}
-.path .tile,.runes .tile{border-radius:50%;zoom:.74}
+.runes,.rune-title{display:flex;align-items:center;justify-content:center;gap:clamp(5px,3cqw,17px);min-height:42px}
+.rune-title{white-space:nowrap;font-size:clamp(.75rem,3.5cqw,.88rem);font-weight:700;gap:.42rem;min-height:32px}
+.rune-title .tile,.runes .tile{border-radius:50%;zoom:.74}
 .runegrid>.tree .runes{min-height:59px}
 .runes.key .tile{zoom:1}
 .tile.dim{filter:grayscale(1);opacity:.34}
@@ -194,7 +194,7 @@ nav a{flex-direction:column;gap:4px;font-size:.73rem;padding:.4rem 0}
 .loadout{padding-bottom:.75rem;border-bottom:1px solid var(--line)}
 .buildsource{display:block;margin-bottom:.5rem;font-size:.76rem}
 @container (max-width:380px){
-.runes.key .tile{zoom:.72}.path .tile,.runes .tile{zoom:.62}.shards .tile{zoom:.47}
+.runes.key .tile{zoom:.72}.rune-title .tile,.runes .tile{zoom:.62}.shards .tile{zoom:.47}
 .skill .art{zoom:.42}.skill{gap:1px}.skill>div{font-size:.7rem}
 .runegrid>.tree .runes{min-height:53px}.runes{min-height:36px}
 }

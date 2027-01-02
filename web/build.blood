@@ -27,7 +27,7 @@ fn rune_tree(d: Data, runes: Vec<str>, primary: bool) -> str {
         let found = false
         for row in path { if row.split("|").contains(anchor) { found = true } }
         if !found { continue }
-        let out = "<div class=tree><div class=path>${tile(d,path[0],"")}${path[0]}</div>"
+        let out = "<div class=tree><div class=rune-title>${tile(d,path[0],"")}${path[0]}</div>"
         let begin: u64 = if primary { 1 } else { 2 }
         for i in begin..5 {
             let key = if i == 1 { "key" } else { "" }
